@@ -16,10 +16,13 @@ jobs:
 
       - name: Organize Flutter structure if files are in root
         run: |
-          mkdir -p lib/core/theme lib/features/splash assets/icon assets/images assets/data assets/audio
+          mkdir -p lib/core/theme lib/features/splash lib/features/home lib/features/prayer_times lib/features/adhkar assets/icon assets/images assets/data assets/audio
           [ -f main.dart ] && mv main.dart lib/main.dart || true
           [ -f app_theme.dart ] && mv app_theme.dart lib/core/theme/app_theme.dart || true
           [ -f splash_screen.dart ] && mv splash_screen.dart lib/features/splash/splash_screen.dart || true
+          [ -f main_shell.dart ] && mv main_shell.dart lib/features/home/main_shell.dart || true
+          [ -f prayer_times_screen.dart ] && mv prayer_times_screen.dart lib/features/prayer_times/prayer_times_screen.dart || true
+          [ -f adhkar_screen.dart ] && mv adhkar_screen.dart lib/features/adhkar/adhkar_screen.dart || true
           [ -f app_icon.jpg ] && mv app_icon.jpg assets/icon/app_icon.jpg || true
           [ -f bg_emerald_geometric.jpg ] && mv bg_emerald_geometric.jpg assets/images/bg_emerald_geometric.jpg || true
           [ -f bg_cream_reading.jpg ] && mv bg_cream_reading.jpg assets/images/bg_cream_reading.jpg || true
@@ -38,14 +41,31 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Generate Android wrapper if missing
+      - name: Generate Android wrapper and configure permissions & app name
         run: |
           if [ ! -d "android" ]; then
             flutter create . --platforms=android --org com.annutqu --project-name siraj_alyawm
           fi
+          python3 - << 'EOF'
+          from pathlib import Path
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest_path.read_text(encoding="utf-8")
+          text = text.replace('android:label="siraj_alyawm"', 'android:label="سِراج اليوم"')
+          perms = (
+              '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n'
+              '    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n'
+              '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
+          )
+          if "ACCESS_FINE_LOCATION" not in text:
+              text = text.replace("<application", perms + "    <application", 1)
+          manifest_path.write_text(text, encoding="utf-8")
+          EOF
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Generate App Launcher Icon
+        run: dart run flutter_launcher_icons
 
       - name: Build APK
         run: flutter build apk --release
