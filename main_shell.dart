@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../adhkar/adhkar_screen.dart';
 import '../prayer_times/prayer_times_screen.dart';
+import '../quran/quran_screen.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -15,6 +16,7 @@ class _MainShellState extends State<MainShell> {
 
   final List<Widget> _pages = const [
     PrayerTimesScreen(),
+    QuranScreen(),
     AdhkarScreen(),
     AboutAppScreen(),
   ];
@@ -37,6 +39,12 @@ class _MainShellState extends State<MainShell> {
             icon: Icon(Icons.mosque_outlined),
             selectedIcon: Icon(Icons.mosque_rounded, color: AppColors.emerald),
             label: 'المواقيت',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.menu_book_outlined),
+            selectedIcon:
+                Icon(Icons.menu_book_rounded, color: AppColors.emerald),
+            label: 'القرآن',
           ),
           NavigationDestination(
             icon: Icon(Icons.auto_awesome_outlined),
