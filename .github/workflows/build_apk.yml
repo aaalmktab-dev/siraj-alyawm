@@ -16,13 +16,14 @@ jobs:
 
       - name: Organize Flutter structure if files are in root
         run: |
-          mkdir -p lib/core/theme lib/features/splash lib/features/home lib/features/prayer_times lib/features/adhkar assets/icon assets/images assets/data assets/audio
+          mkdir -p lib/core/theme lib/features/splash lib/features/home lib/features/prayer_times lib/features/adhkar lib/features/quran assets/icon assets/images assets/data assets/audio
           [ -f main.dart ] && mv main.dart lib/main.dart || true
           [ -f app_theme.dart ] && mv app_theme.dart lib/core/theme/app_theme.dart || true
           [ -f splash_screen.dart ] && mv splash_screen.dart lib/features/splash/splash_screen.dart || true
           [ -f main_shell.dart ] && mv main_shell.dart lib/features/home/main_shell.dart || true
           [ -f prayer_times_screen.dart ] && mv prayer_times_screen.dart lib/features/prayer_times/prayer_times_screen.dart || true
           [ -f adhkar_screen.dart ] && mv adhkar_screen.dart lib/features/adhkar/adhkar_screen.dart || true
+          [ -f quran_screen.dart ] && mv quran_screen.dart lib/features/quran/quran_screen.dart || true
           [ -f app_icon.jpg ] && mv app_icon.jpg assets/icon/app_icon.jpg || true
           [ -f bg_emerald_geometric.jpg ] && mv bg_emerald_geometric.jpg assets/images/bg_emerald_geometric.jpg || true
           [ -f bg_cream_reading.jpg ] && mv bg_cream_reading.jpg assets/images/bg_cream_reading.jpg || true
@@ -52,6 +53,7 @@ jobs:
           text = manifest_path.read_text(encoding="utf-8")
           text = text.replace('android:label="siraj_alyawm"', 'android:label="سِراج اليوم"')
           perms = (
+              '    <uses-permission android:name="android.permission.INTERNET" />\n'
               '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n'
               '    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n'
               '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
