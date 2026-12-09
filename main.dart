@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/theme/app_theme.dart';
+import 'features/home/main_shell.dart';
 import 'features/splash/splash_screen.dart';
 
 void main() {
@@ -27,30 +28,7 @@ class SirajAlYawmApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       home: const SplashScreen(
-        nextScreen: HomePlaceholderScreen(),
-      ),
-    );
-  }
-}
-
-class HomePlaceholderScreen extends StatelessWidget {
-  const HomePlaceholderScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('سِراج اليوم'),
-      ),
-      body: const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'مرحباً بك في سِراج اليوم\nهنا ستظهر شاشة مواقيت الصلاة في الخطوة القادمة.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 18, height: 1.6),
-          ),
-        ),
+        nextScreen: MainShell(),
       ),
     );
   }
