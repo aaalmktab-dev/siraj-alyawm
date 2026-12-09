@@ -14,6 +14,18 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      - name: Organize Flutter structure if files are in root
+        run: |
+          mkdir -p lib/core/theme lib/features/splash assets/icon assets/images assets/data assets/audio
+          [ -f main.dart ] && mv main.dart lib/main.dart || true
+          [ -f app_theme.dart ] && mv app_theme.dart lib/core/theme/app_theme.dart || true
+          [ -f splash_screen.dart ] && mv splash_screen.dart lib/features/splash/splash_screen.dart || true
+          [ -f app_icon.jpg ] && mv app_icon.jpg assets/icon/app_icon.jpg || true
+          [ -f bg_emerald_geometric.jpg ] && mv bg_emerald_geometric.jpg assets/images/bg_emerald_geometric.jpg || true
+          [ -f bg_cream_reading.jpg ] && mv bg_cream_reading.jpg assets/images/bg_cream_reading.jpg || true
+          [ -f bg_dawn_gradient.jpg ] && mv bg_dawn_gradient.jpg assets/images/bg_dawn_gradient.jpg || true
+          [ -f welcome_duas.json ] && mv welcome_duas.json assets/data/welcome_duas.json || true
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
