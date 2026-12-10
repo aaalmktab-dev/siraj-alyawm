@@ -18,19 +18,39 @@ class AppColors {
 
 enum AppBgMode { system, light, dark, softGold }
 
+enum AppFontStyle { cairo, ruqaa, amiri }
+
 class AppThemeSettings {
   final AppBgMode bgMode;
   final bool softGoldText;
+  final AppFontStyle fontStyle;
 
   const AppThemeSettings({
     this.bgMode = AppBgMode.system,
     this.softGoldText = false,
+    this.fontStyle = AppFontStyle.cairo,
   });
 
-  AppThemeSettings copyWith({AppBgMode? bgMode, bool? softGoldText}) {
+  String get fontFamilyName {
+    switch (fontStyle) {
+      case AppFontStyle.cairo:
+        return 'Cairo';
+      case AppFontStyle.ruqaa:
+        return 'ArefRuqaa';
+      case AppFontStyle.amiri:
+        return 'Amiri';
+    }
+  }
+
+  AppThemeSettings copyWith({
+    AppBgMode? bgMode,
+    bool? softGoldText,
+    AppFontStyle? fontStyle,
+  }) {
     return AppThemeSettings(
       bgMode: bgMode ?? this.bgMode,
       softGoldText: softGoldText ?? this.softGoldText,
+      fontStyle: fontStyle ?? this.fontStyle,
     );
   }
 }
@@ -46,11 +66,13 @@ class ThemeController {
     final prefs = await SharedPreferences.getInstance();
     final modeIndex = prefs.getInt('theme_bg_mode') ?? 0;
     final goldText = prefs.getBool('theme_soft_gold_text') ?? false;
-    final safeIndex =
-        modeIndex.clamp(0, AppBgMode.values.length - 1);
+    final fontIndex = prefs.getInt('theme_font_style') ?? 0;
+    final safeMode = modeIndex.clamp(0, AppBgMode.values.length - 1);
+    final safeFont = fontIndex.clamp(0, AppFontStyle.values.length - 1);
     notifier.value = AppThemeSettings(
-      bgMode: AppBgMode.values[safeIndex],
+      bgMode: AppBgMode.values[safeMode],
       softGoldText: goldText,
+      fontStyle: AppFontStyle.values[safeFont],
     );
   }
 
@@ -65,12 +87,19 @@ class ThemeController {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('theme_soft_gold_text', enabled);
   }
+
+  Future<void> setFontStyle(AppFontStyle font) async {
+    notifier.value = notifier.value.copyWith(fontStyle: font);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('theme_font_style', font.index);
+  }
 }
 
 class AppTheme {
   static ThemeData buildLightTheme({
     required bool isSoftGoldBg,
     required bool useSoftGoldText,
+    required String fontFamily,
   }) {
     final bg = isSoftGoldBg ? AppColors.softGoldBackground : AppColors.cream;
     final surface = isSoftGoldBg ? AppColors.softGoldSurface : Colors.white;
@@ -80,6 +109,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
+      fontFamily: fontFamily,
       scaffoldBackgroundColor: bg,
       cardColor: surface,
       colorScheme: ColorScheme.fromSeed(
@@ -107,13 +137,17 @@ class AppTheme {
     );
   }
 
-  static ThemeData buildDarkTheme({required bool useSoftGoldText}) {
+  static ThemeData buildDarkTheme({
+    required bool useSoftGoldText,
+    required String fontFamily,
+  }) {
     final bodyColor =
         useSoftGoldText ? AppColors.softGoldTextOnDark : AppColors.cream;
 
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
+      fontFamily: fontFamily,
       scaffoldBackgroundColor: AppColors.darkBackground,
       cardColor: AppColors.darkSurface,
       colorScheme: ColorScheme.fromSeed(

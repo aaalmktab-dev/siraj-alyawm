@@ -12,7 +12,7 @@ class IslamicLibraryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('المكتبة الإسلامية'),
@@ -22,6 +22,7 @@ class IslamicLibraryScreen extends StatelessWidget {
             labelColor: AppColors.cream,
             unselectedLabelColor: Colors.white70,
             tabs: [
+              Tab(text: 'السيرة النبوية ﷺ'),
               Tab(text: 'أسماء الله الحسنى'),
               Tab(text: 'النبي والأنبياء'),
               Tab(text: 'الأحاديث النبوية'),
@@ -31,6 +32,7 @@ class IslamicLibraryScreen extends StatelessWidget {
         ),
         body: const TabBarView(
           children: [
+            _SeerahTab(),
             _NamesOfAllahTab(),
             _ProphetsTab(),
             _HadithsTab(),
@@ -841,3 +843,292 @@ const List<(String, String)> _namesOfAllah = [
   ('الرشيد', 'المرشد إلى الصواب، الحكيم في أفعاله.'),
   ('الصبور', 'الذي لا يعاجل العصاة بالعقاب مع قدرته.'),
 ];
+
+class _SeerahTab extends StatefulWidget {
+  const _SeerahTab();
+
+  @override
+  State<_SeerahTab> createState() => _SeerahTabState();
+}
+
+class _SeerahTabState extends State<_SeerahTab> {
+  List<Map<String, dynamic>> _stages = [];
+  bool _loading = true;
+  String _selectedCat = 'الكل';
+
+  static const List<String> _categories = [
+    'الكل',
+    'قبل البعثة',
+    'العهد المكي',
+    'العهد المدني',
+    'الغزوات والمعارك',
+    'ختام الرسالة',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSeerah();
+  }
+
+  Future<void> _loadSeerah() async {
+    try {
+      final raw = await rootBundle.loadString('assets/data/seerah.json');
+      final list = json.decode(raw) as List<dynamic>;
+      if (mounted) {
+        setState(() {
+          _stages = list.cast<Map<String, dynamic>>();
+          _loading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.emerald),
+      );
+    }
+
+    final filtered = _selectedCat == 'الكل'
+        ? _stages
+        : _stages
+            .where((s) => (s['category'] ?? '') == _selectedCat)
+            .toList();
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [AppColors.emerald, Color(0xFF0A3629)],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.auto_stories_rounded, color: AppColors.gold),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'السيرة النبوية الكاملة ﷺ',
+                      style: TextStyle(
+                        color: AppColors.gold,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 17,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: 8),
+              Text(
+                'من مولده الشريف في عام الفيل حتى لحاقه بالرفيق الأعلى ﷺ، شاملةً البعثة والهجرة والغزوات والمعارك الكبرى.',
+                style: TextStyle(
+                  color: AppColors.cream,
+                  fontSize: 13.5,
+                  height: 1.6,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: _categories.map((cat) {
+              final selected = cat == _selectedCat;
+              return Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: ChoiceChip(
+                  label: Text(cat),
+                  selected: selected,
+                  onSelected: (_) => setState(() => _selectedCat = cat),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+        const SizedBox(height: 12),
+        ...filtered.map((item) {
+          final stage = item['stage']?.toString() ?? '';
+          final title = item['title']?.toString() ?? '';
+          final period = item['period']?.toString() ?? '';
+          final category = item['category']?.toString() ?? '';
+          final summary = item['summary']?.toString() ?? '';
+
+          return Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => _SeerahDetailScreen(stage: item),
+                  ),
+                );
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 14,
+                          backgroundColor:
+                              AppColors.emerald.withOpacity(0.14),
+                          child: Text(
+                            stage,
+                            style: const TextStyle(
+                              color: AppColors.emerald,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            title,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15.5,
+                            ),
+                          ),
+                        ),
+                        const Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          size: 15,
+                          color: Colors.grey,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        Chip(
+                          label: Text(
+                            period,
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        Chip(
+                          label: Text(
+                            category,
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      summary,
+                      style: const TextStyle(fontSize: 13.5, height: 1.55),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+}
+
+class _SeerahDetailScreen extends StatelessWidget {
+  final Map<String, dynamic> stage;
+  const _SeerahDetailScreen({required this.stage});
+
+  @override
+  Widget build(BuildContext context) {
+    final title = stage['title']?.toString() ?? '';
+    final period = stage['period']?.toString() ?? '';
+    final category = stage['category']?.toString() ?? '';
+    final summary = stage['summary']?.toString() ?? '';
+    final details = stage['details']?.toString() ?? '';
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(title),
+        actions: [
+          IconButton(
+            tooltip: 'مشاركة',
+            icon: const Icon(Icons.share_rounded),
+            onPressed: () {
+              Share.share(
+                '$title ($period)
+
+$summary
+
+$details
+
+— تطبيق سِراج اليوم',
+              );
+            },
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Wrap(
+            spacing: 8,
+            children: [
+              Chip(
+                avatar: const Icon(Icons.calendar_today_rounded, size: 16),
+                label: Text(period),
+              ),
+              Chip(
+                avatar: const Icon(Icons.bookmark_outline_rounded, size: 16),
+                label: Text(category),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.gold.withOpacity(0.14),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.gold.withOpacity(0.35)),
+            ),
+            child: Text(
+              summary,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 15,
+                height: 1.65,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            details,
+            style: const TextStyle(fontSize: 15.5, height: 1.85),
+          ),
+        ],
+      ),
+    );
+  }
+}

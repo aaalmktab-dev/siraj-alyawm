@@ -60,6 +60,9 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
       NotificationService.instance
           .schedulePrayerNotifications(_prayerTimes, true);
     }
+    if (_adhkarNotifsEnabled) {
+      NotificationService.instance.scheduleAdhkarReminders(true);
+    }
   }
 
   void _calculatePrayerTimes() {
@@ -210,8 +213,42 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
                             .showTestNotification();
                       },
                       icon: const Icon(Icons.notifications_active_outlined),
-                      label: const Text('إرسال تنبيه تجريبي الآن'),
+                      label: const Text('إرسال تنبيه تجريبي فوري'),
                     ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.emerald,
+                        foregroundColor: AppColors.cream,
+                      ),
+                      onPressed: () async {
+                        await NotificationService.instance
+                            .scheduleDelayedTestNotification();
+                        if (ctx.mounted) {
+                          Navigator.pop(ctx);
+                        }
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'سيصل تنبيه مجدول بعد 5 ثوانٍ — يمكنك تصغير التطبيق للتجربة',
+                              ),
+                            ),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.alarm_on_rounded),
+                      label: const Text('اختبار تنبيه مجدول (بعد 5 ثوانٍ)'),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'ملاحظة: على بعض الأجهزة (مثل شاومي) يُنصح بتفعيل «التشغيل التلقائي» وجعل البطارية «بلا قيود» لضمان وصول تنبيهات الصلاة في وقتها.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: Colors.grey),
                   ),
                 ],
               ),

@@ -19,6 +19,42 @@ class NotificationService {
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
     const initSettings = InitializationSettings(android: androidInit);
     await _plugin.initialize(initSettings);
+
+    final androidImpl = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    if (androidImpl != null) {
+      await androidImpl.createNotificationChannel(
+        const AndroidNotificationChannel(
+          'siraj_prayer_channel',
+          'تنبيهات مواقيت الصلاة',
+          description: 'تذكير يومي بأوقات الصلوات الخمس',
+          importance: Importance.max,
+          playSound: true,
+          enableVibration: true,
+        ),
+      );
+      await androidImpl.createNotificationChannel(
+        const AndroidNotificationChannel(
+          'siraj_adhkar_channel',
+          'تذكير الأذكار',
+          description: 'تذكير يومي بأذكار الصباح والمساء',
+          importance: Importance.high,
+          playSound: true,
+          enableVibration: true,
+        ),
+      );
+      await androidImpl.createNotificationChannel(
+        const AndroidNotificationChannel(
+          'siraj_test_channel',
+          'تنبيهات سِراج اليوم',
+          description: 'تنبيهات تجريبية لتطبيق سِراج اليوم',
+          importance: Importance.max,
+          playSound: true,
+          enableVibration: true,
+        ),
+      );
+    }
+
     _initialized = true;
   }
 
@@ -26,8 +62,12 @@ class NotificationService {
     await init();
     final androidImpl = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
-    await androidImpl?.requestNotificationsPermission();
-    await androidImpl?.requestExactAlarmsPermission();
+    if (androidImpl == null) return;
+    await androidImpl.requestNotificationsPermission();
+    final canExact = await androidImpl.canScheduleExactNotifications();
+    if (canExact == false) {
+      await androidImpl.requestExactAlarmsPermission();
+    }
   }
 
   Future<void> showTestNotification() async {
@@ -50,37 +90,61 @@ class NotificationService {
     );
   }
 
+  Future<void> scheduleDelayedTestNotification() async {
+    await init();
+    await requestPermissions();
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'siraj_test_channel',
+        'تنبيهات سِراج اليوم',
+        channelDescription: 'تنبيهات تجريبية لتطبيق سِراج اليوم',
+        importance: Importance.max,
+        priority: Priority.high,
+      ),
+    );
+    final target = DateTime.now().add(const Duration(seconds: 5));
+    final tzTime = tz.TZDateTime.from(target, tz.UTC);
+    await _safeZonedSchedule(
+      id: 998,
+      title: 'اختبار التنبيه المجدول',
+      body: 'التنبيهات المجدولة تعمل بنجاح في الخلفية — سِراج اليوم',
+      tzTime: tzTime,
+      details: details,
+      repeatDaily: false,
+    );
+  }
+
   Future<void> _safeZonedSchedule({
     required int id,
     required String title,
     required String body,
     required tz.TZDateTime tzTime,
     required NotificationDetails details,
+    bool repeatDaily = true,
   }) async {
-    try {
-      await _plugin.zonedSchedule(
-        id,
-        title,
-        body,
-        tzTime,
-        details,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
-        matchDateTimeComponents: DateTimeComponents.time,
-      );
-    } catch (_) {
-      await _plugin.zonedSchedule(
-        id,
-        title,
-        body,
-        tzTime,
-        details,
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
-        matchDateTimeComponents: DateTimeComponents.time,
-      );
+    final modes = [
+      AndroidScheduleMode.alarmClock,
+      AndroidScheduleMode.exactAllowWhileIdle,
+      AndroidScheduleMode.inexactAllowWhileIdle,
+    ];
+    for (final mode in modes) {
+      try {
+        await _plugin.zonedSchedule(
+          id,
+          title,
+          body,
+          tzTime,
+          details,
+          androidScheduleMode: mode,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+          matchDateTimeComponents:
+              repeatDaily ? DateTimeComponents.time : null,
+        );
+        return;
+      } catch (_) {
+        // جرب الوضع التالي إذا لم يسمح النظام بهذا الوضع
+      }
     }
   }
 

@@ -40,9 +40,11 @@ class SirajAlYawmApp extends StatelessWidget {
           theme: AppTheme.buildLightTheme(
             isSoftGoldBg: settings.bgMode == AppBgMode.softGold,
             useSoftGoldText: settings.softGoldText,
+            fontFamily: settings.fontFamilyName,
           ),
           darkTheme: AppTheme.buildDarkTheme(
             useSoftGoldText: settings.softGoldText,
+            fontFamily: settings.fontFamilyName,
           ),
           themeMode: themeMode,
           locale: const Locale('ar'),

@@ -20,7 +20,7 @@ class UpdateService {
   UpdateService._();
   static final UpdateService instance = UpdateService._();
 
-  static const String currentVersion = '1.2.0';
+  static const String currentVersion = '1.3.0';
   static const String _latestReleaseApi =
       'https://api.github.com/repos/aaalmktab-dev/siraj-alyawm/releases/latest';
 

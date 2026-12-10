@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/services/update_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../adhkar/adhkar_screen.dart';
 import '../habits/habit_tracker_screen.dart';
+import '../library/food_water_adab_screen.dart';
 import '../library/islamic_library_screen.dart';
 import '../prayer_times/prayer_times_screen.dart';
 import '../qibla/qibla_screen.dart';
@@ -22,7 +26,69 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
-    _checkUpdatesSilently();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkPrivacyConsent();
+    });
+  }
+
+  Future<void> _checkPrivacyConsent() async {
+    final prefs = await SharedPreferences.getInstance();
+    final accepted = prefs.getBool('privacy_policy_accepted_v1') ?? false;
+    if (!accepted && mounted) {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.verified_user_rounded, color: AppColors.emerald),
+              SizedBox(width: 8),
+              Expanded(child: Text('سياسة الخصوصية والأذونات')),
+            ],
+          ),
+          content: const SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'مرحباً بك في تطبيق «سِراج اليوم». حفاظاً على شفافية الخصوصية، نوضح لك ما يلي:',
+                  style: TextStyle(fontWeight: FontWeight.bold, height: 1.5),
+                ),
+                SizedBox(height: 10),
+                Text(
+                  '• التطبيق مجاني تماماً وخالٍ من أي إعلانات أو تتبع.\n'
+                  '• الموقع الجغرافي (GPS) يُستخدم محلياً على جهازك فقط لحساب مواقيت الصلاة واتجاه القبلة ولا يُرسل لأي جهة.\n'
+                  '• جميع أذكارك وسجل عباداتك والسور المحمّلة تُحفظ محلياً على هاتفك.\n'
+                  '• الإنترنت يُستخدم فقط لتحميل السور لأول مرة وفحص التحديثات.',
+                  style: TextStyle(fontSize: 13.5, height: 1.65),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => _showFullPrivacyDialog(ctx),
+              child: const Text('عرض التفاصيل'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.emerald,
+                foregroundColor: AppColors.cream,
+              ),
+              onPressed: () async {
+                await prefs.setBool('privacy_policy_accepted_v1', true);
+                if (ctx.mounted) Navigator.pop(ctx);
+                _checkUpdatesSilently();
+              },
+              child: const Text('أوافق، ابدأ الاستخدام'),
+            ),
+          ],
+        ),
+      );
+    } else {
+      _checkUpdatesSilently();
+    }
   }
 
   Future<void> _checkUpdatesSilently() async {
@@ -89,8 +155,60 @@ class _MainShellState extends State<MainShell> {
   }
 }
 
+void _showFullPrivacyDialog(BuildContext context) {
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('سياسة الخصوصية الكاملة'),
+      content: const SingleChildScrollView(
+        child: Text(
+          'تطبيق سِراج اليوم — المالك والمطور: النُّطْقٌ | An-Nuṭqu\n'
+          'البريد الإلكتروني: alywmsiraj@gmail.com\n\n'
+          '1. جمع البيانات: لا يجمع التطبيق أي بيانات شخصية أو حسابات أو تحليلات استخدام، ولا يحتوي على أي إعلانات.\n\n'
+          '2. الموقع الجغرافي: يُطلب فقط لحساب مواقيت الصلاة واتجاه القبلة محلياً على جهازك، ولا يتم تخزينه على خوادم خارجية.\n\n'
+          '3. التنبيهات: تُجدول تنبيهات الصلاة والأذكار محلياً على هاتفك.\n\n'
+          '4. التخزين المحلي: تُحفظ السور المحمّلة وسجل العبادات والإعدادات داخل جهازك فقط.\n\n'
+          '5. التواصل: يمكنك مراسلتنا في أي وقت عبر البريد alywmsiraj@gmail.com لأي استفسار أو اقتراح.',
+          style: TextStyle(fontSize: 13.5, height: 1.65),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('إغلاق'),
+        ),
+      ],
+    ),
+  );
+}
+
 class MoreHubScreen extends StatelessWidget {
   const MoreHubScreen({super.key});
+
+  Future<void> _contactDeveloper(BuildContext context) async {
+    final uri = Uri(
+      scheme: 'mailto',
+      path: 'alywmsiraj@gmail.com',
+      query: 'subject=اقتراح لتطبيق سِراج اليوم',
+    );
+    try {
+      final launched =
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (launched) return;
+    } catch (_) {
+      // المتابعة للنسخ الاحتياطي
+    }
+    await Clipboard.setData(const ClipboardData(text: 'alywmsiraj@gmail.com'));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'تم نسخ البريد الإلكتروني للتواصل: alywmsiraj@gmail.com',
+          ),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -128,7 +246,7 @@ class MoreHubScreen extends StatelessWidget {
                           color: AppColors.gold),
                       title: const Text('المكتبة الإسلامية'),
                       subtitle: const Text(
-                        'أسماء الله الحسنى • قصص الأنبياء • 200 حديث • 1000 سؤال',
+                        'السيرة النبوية ﷺ • أسماء الله الحسنى • الأنبياء • 200 حديث • 1000 سؤال',
                       ),
                       trailing: const Icon(Icons.arrow_forward_ios_rounded,
                           size: 16),
@@ -136,6 +254,23 @@ class MoreHubScreen extends StatelessWidget {
                         Navigator.of(context).push(
                           MaterialPageRoute(
                               builder: (_) => const IslamicLibraryScreen()),
+                        );
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.water_drop_rounded,
+                          color: AppColors.emerald),
+                      title: const Text('آداب الطعام والشراب'),
+                      subtitle: const Text(
+                        'سُنن وآداب شرب الماء والأكل بأسلوب مبسط',
+                      ),
+                      trailing: const Icon(Icons.arrow_forward_ios_rounded,
+                          size: 16),
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                              builder: (_) => const FoodWaterAdabScreen()),
                         );
                       },
                     ),
@@ -158,10 +293,21 @@ class MoreHubScreen extends StatelessWidget {
                     ),
                     const Divider(height: 1),
                     ListTile(
+                      leading: const Icon(Icons.mail_outline_rounded,
+                          color: AppColors.gold),
+                      title: const Text('تواصل معنا واقترح ميزة'),
+                      subtitle: const Text('alywmsiraj@gmail.com'),
+                      trailing: const Icon(Icons.arrow_forward_ios_rounded,
+                          size: 16),
+                      onTap: () => _contactDeveloper(context),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
                       leading: const Icon(Icons.system_update_rounded,
                           color: AppColors.emerald),
                       title: const Text('التحقق من وجود تحديث'),
-                      subtitle: const Text('الإصدار الحالي: ${UpdateService.currentVersion}'),
+                      subtitle: const Text(
+                          'الإصدار الحالي: ${UpdateService.currentVersion}'),
                       trailing: const Icon(Icons.arrow_forward_ios_rounded,
                           size: 16),
                       onTap: () async {
@@ -196,7 +342,7 @@ class MoreHubScreen extends StatelessWidget {
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
                 child: Text(
-                  'مظهر التطبيق والألوان المريحة للعين',
+                  'مظهر التطبيق والخطوط والألوان',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                 ),
               ),
@@ -242,6 +388,33 @@ class MoreHubScreen extends StatelessWidget {
                         ],
                       ),
                       const Divider(height: 24),
+                      const Text('نوع خط التطبيق (اختياري):'),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('الافتراضي (واضح)'),
+                            selected: settings.fontStyle == AppFontStyle.cairo,
+                            onSelected: (_) => ThemeController.instance
+                                .setFontStyle(AppFontStyle.cairo),
+                          ),
+                          ChoiceChip(
+                            label: const Text('خط الرقعة'),
+                            selected: settings.fontStyle == AppFontStyle.ruqaa,
+                            onSelected: (_) => ThemeController.instance
+                                .setFontStyle(AppFontStyle.ruqaa),
+                          ),
+                          ChoiceChip(
+                            label: const Text('النسخ التراثي (أميري)'),
+                            selected: settings.fontStyle == AppFontStyle.amiri,
+                            onSelected: (_) => ThemeController.instance
+                                .setFontStyle(AppFontStyle.amiri),
+                          ),
+                        ],
+                      ),
+                      const Divider(height: 24),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         title: const Text('لون ذهبي هادئ للكلمات'),
@@ -258,10 +431,10 @@ class MoreHubScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              const Card(
+              Card(
                 child: Column(
                   children: [
-                    ListTile(
+                    const ListTile(
                       leading:
                           Icon(Icons.favorite_rounded, color: AppColors.gold),
                       title: Text('صدقة جارية ودعوة صادقة'),
@@ -269,8 +442,8 @@ class MoreHubScreen extends StatelessWidget {
                         'هذا التطبيق صدقةٌ جاريةٌ لوجه الله تعالى؛ أسأل الله أن ينفع به، ولا تنسوني من صالح دعائكم بالهداية والتوفيق.',
                       ),
                     ),
-                    Divider(height: 1),
-                    ListTile(
+                    const Divider(height: 1),
+                    const ListTile(
                       leading:
                           Icon(Icons.lightbulb_outline, color: AppColors.gold),
                       title: Text('سِراج اليوم'),
@@ -278,17 +451,20 @@ class MoreHubScreen extends StatelessWidget {
                         'السِّراج هو المصباح المضيء؛ صُمّم ليكون رفيقك اليومي للعبادات والأذكار بدون إعلانات.',
                       ),
                     ),
-                    Divider(height: 1),
+                    const Divider(height: 1),
                     ListTile(
-                      leading: Icon(Icons.verified_user_outlined,
+                      leading: const Icon(Icons.verified_user_outlined,
                           color: AppColors.emerald),
-                      title: Text('الخصوصية والأذونات'),
-                      subtitle: Text(
-                        'يُستخدم الموقع الجغرافي محلياً على جهازك لحساب مواقيت الصلاة واتجاه القبلة ولا تتم مشاركته مع أي جهة.',
+                      title: const Text('سياسة الخصوصية والأذونات'),
+                      subtitle: const Text(
+                        'اضغط هنا لقراءة سياسة الخصوصية الكاملة للتطبيق.',
                       ),
+                      trailing: const Icon(Icons.arrow_forward_ios_rounded,
+                          size: 16),
+                      onTap: () => _showFullPrivacyDialog(context),
                     ),
-                    Divider(height: 1),
-                    ListTile(
+                    const Divider(height: 1),
+                    const ListTile(
                       leading:
                           Icon(Icons.code_rounded, color: AppColors.gold),
                       title: Text('المالك والمطور'),
