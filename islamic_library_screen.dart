@@ -1077,13 +1077,7 @@ class _SeerahDetailScreen extends StatelessWidget {
             icon: const Icon(Icons.share_rounded),
             onPressed: () {
               Share.share(
-                '$title ($period)
-
-$summary
-
-$details
-
-— تطبيق سِراج اليوم',
+                '$title ($period)\n\n$summary\n\n$details\n\n— تطبيق سِراج اليوم',
               );
             },
           ),
