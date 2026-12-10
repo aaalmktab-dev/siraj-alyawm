@@ -38,7 +38,7 @@ class NotificationService {
         'siraj_test_channel',
         'تنبيهات سِراج اليوم',
         channelDescription: 'تنبيهات تجريبية لتطبيق سِراج اليوم',
-        importance: Importance.high,
+        importance: Importance.max,
         priority: Priority.high,
       ),
     );
@@ -50,6 +50,40 @@ class NotificationService {
     );
   }
 
+  Future<void> _safeZonedSchedule({
+    required int id,
+    required String title,
+    required String body,
+    required tz.TZDateTime tzTime,
+    required NotificationDetails details,
+  }) async {
+    try {
+      await _plugin.zonedSchedule(
+        id,
+        title,
+        body,
+        tzTime,
+        details,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+        matchDateTimeComponents: DateTimeComponents.time,
+      );
+    } catch (_) {
+      await _plugin.zonedSchedule(
+        id,
+        title,
+        body,
+        tzTime,
+        details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+        matchDateTimeComponents: DateTimeComponents.time,
+      );
+    }
+  }
+
   Future<void> schedulePrayerNotifications(
     PrayerTimes prayerTimes,
     bool enabled,
@@ -58,7 +92,6 @@ class NotificationService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('notif_prayers_enabled', enabled);
 
-    // إلغاء تنبيهات الصلوات السابقة (المعرفات 101..105)
     for (int id = 101; id <= 105; id++) {
       await _plugin.cancel(id);
     }
@@ -91,16 +124,12 @@ class NotificationService {
         target = target.add(const Duration(days: 1));
       }
       final tzTime = tz.TZDateTime.from(target, tz.UTC);
-      await _plugin.zonedSchedule(
-        entry.$1,
-        'حان وقت ${entry.$2}',
-        'حيّ على الصلاة — سِراج اليوم',
-        tzTime,
-        details,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
-        matchDateTimeComponents: DateTimeComponents.time,
+      await _safeZonedSchedule(
+        id: entry.$1,
+        title: 'حان وقت ${entry.$2}',
+        body: 'حيّ على الصلاة — سِراج اليوم',
+        tzTime: tzTime,
+        details: details,
       );
     }
   }
@@ -158,16 +187,12 @@ class NotificationService {
       target = target.add(const Duration(days: 1));
     }
     final tzTime = tz.TZDateTime.from(target, tz.UTC);
-    await _plugin.zonedSchedule(
-      id,
-      title,
-      body,
-      tzTime,
-      details,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
-      matchDateTimeComponents: DateTimeComponents.time,
+    await _safeZonedSchedule(
+      id: id,
+      title: title,
+      body: body,
+      tzTime: tzTime,
+      details: details,
     );
   }
 }

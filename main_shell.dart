@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/services/update_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../adhkar/adhkar_screen.dart';
 import '../habits/habit_tracker_screen.dart';
@@ -17,6 +18,19 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _selectedIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkUpdatesSilently();
+  }
+
+  Future<void> _checkUpdatesSilently() async {
+    final info = await UpdateService.instance.checkForUpdate();
+    if (info != null && mounted) {
+      UpdateService.instance.showUpdateDialog(context, info);
+    }
+  }
 
   final List<Widget> _pages = const [
     PrayerTimesScreen(),
@@ -140,6 +154,39 @@ class MoreHubScreen extends StatelessWidget {
                           MaterialPageRoute(
                               builder: (_) => const UserGuideScreen()),
                         );
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.system_update_rounded,
+                          color: AppColors.emerald),
+                      title: const Text('التحقق من وجود تحديث'),
+                      subtitle: const Text('الإصدار الحالي: ${UpdateService.currentVersion}'),
+                      trailing: const Icon(Icons.arrow_forward_ios_rounded,
+                          size: 16),
+                      onTap: () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text('جاري التحقق من التحديثات...'),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                        final info =
+                            await UpdateService.instance.checkForUpdate();
+                        if (!context.mounted) return;
+                        if (info != null) {
+                          UpdateService.instance
+                              .showUpdateDialog(context, info);
+                        } else {
+                          messenger.showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'أنت تستخدم أحدث إصدار متاح، أو لم يُنشر إصدار جديد على صفحة Releases بعد.',
+                              ),
+                            ),
+                          );
+                        }
                       },
                     ),
                   ],
