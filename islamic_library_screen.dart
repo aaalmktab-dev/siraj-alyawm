@@ -208,7 +208,7 @@ class _ProphetsTabState extends State<_ProphetsTab> {
         ),
         const SizedBox(height: 18),
         const Text(
-          'خريطة وقصص الأنبياء (اضغط لقراءة القصة كاملة)',
+          'خريطة وقصص الأنبياء (اختر اسم النبي عليه السلام لقراءة سيرته كاملة)',
           style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 10),
@@ -487,21 +487,35 @@ class _HadithsTabState extends State<_HadithsTab> {
                         h['text'] ?? '',
                         style: const TextStyle(fontSize: 16, height: 1.8),
                       ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          Chip(
-                            label: Text('الحكم: ${h['grade']}'),
-                            backgroundColor:
-                                AppColors.emerald.withOpacity(0.12),
-                          ),
-                          Chip(
-                            label: Text('التخريج: ${h['source']}'),
-                            backgroundColor: AppColors.gold.withOpacity(0.15),
-                          ),
-                        ],
+                      const SizedBox(height: 12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.emerald.withOpacity(0.08),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'الحكم: ${h['grade']}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.emerald,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'التخريج: ${h['source']}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Text(

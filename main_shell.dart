@@ -216,6 +216,15 @@ class MoreHubScreen extends StatelessWidget {
                   children: [
                     ListTile(
                       leading:
+                          Icon(Icons.favorite_rounded, color: AppColors.gold),
+                      title: Text('صدقة جارية ودعوة صادقة'),
+                      subtitle: Text(
+                        'هذا التطبيق صدقةٌ جاريةٌ لوجه الله تعالى؛ أسأل الله أن ينفع به، ولا تنسوني من صالح دعائكم بالهداية والتوفيق.',
+                      ),
+                    ),
+                    Divider(height: 1),
+                    ListTile(
+                      leading:
                           Icon(Icons.lightbulb_outline, color: AppColors.gold),
                       title: Text('سِراج اليوم'),
                       subtitle: Text(
