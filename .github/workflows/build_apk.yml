@@ -140,7 +140,7 @@ jobs:
                   else:
                       g += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
 
-              if has_key_props and "signingConfigs" not in g:
+              if has_key_props and 'create("release")' not in g:
                   imports = (
                       "import java.util.Properties\n"
                       "import java.io.FileInputStream\n\n"
@@ -193,7 +193,7 @@ jobs:
                   else:
                       g += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
 
-              if has_key_props and "signingConfigs" not in g:
+              if has_key_props and "storeFile file" not in g:
                   props_block = (
                       "def keystoreProperties = new Properties()\n"
                       "def keystorePropertiesFile = rootProject.file('key.properties')\n"
@@ -232,6 +232,15 @@ jobs:
 
       - name: Build App Bundle (for Google Play)
         run: flutter build appbundle --release
+
+      - name: Verify Release Signing (Not Debug)
+        run: |
+          CERT_INFO=$(keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk || true)
+          echo "$CERT_INFO"
+          if echo "$CERT_INFO" | grep -qi "Android Debug"; then
+            echo "ERROR: APK is signed with Android Debug key instead of release keystore!"
+            exit 1
+          fi
 
       - name: Upload APK & AAB Artifacts
         uses: actions/upload-artifact@v4
