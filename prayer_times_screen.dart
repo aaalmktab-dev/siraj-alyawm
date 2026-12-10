@@ -4,7 +4,10 @@ import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:hijri/hijri_calendar.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../qibla/qibla_screen.dart';
 
 class PrayerTimesScreen extends StatefulWidget {
   const PrayerTimesScreen({super.key});
@@ -19,6 +22,8 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
   double _longitude = 31.2357;
   String _locationLabel = 'القاهرة، مصر (افتراضي)';
   bool _loadingLocation = true;
+  bool _prayerNotifsEnabled = false;
+  bool _adhkarNotifsEnabled = false;
 
   late PrayerTimes _prayerTimes;
   Timer? _countdownTimer;
@@ -30,6 +35,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     super.initState();
     HijriCalendar.setLocal('ar');
     _calculatePrayerTimes();
+    _loadNotificationPrefs();
     _resolveLocation();
     _countdownTimer = Timer.periodic(
       const Duration(seconds: 1),
@@ -43,12 +49,29 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     super.dispose();
   }
 
+  Future<void> _loadNotificationPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _prayerNotifsEnabled = prefs.getBool('notif_prayers_enabled') ?? false;
+      _adhkarNotifsEnabled = prefs.getBool('notif_adhkar_enabled') ?? false;
+    });
+    if (_prayerNotifsEnabled) {
+      NotificationService.instance
+          .schedulePrayerNotifications(_prayerTimes, true);
+    }
+  }
+
   void _calculatePrayerTimes() {
     final coordinates = Coordinates(_latitude, _longitude);
     final params = CalculationMethod.egyptian.getParameters();
     params.madhab = Madhab.shafi;
     _prayerTimes = PrayerTimes.today(coordinates, params);
     _updateCountdown();
+    if (_prayerNotifsEnabled) {
+      NotificationService.instance
+          .schedulePrayerNotifications(_prayerTimes, true);
+    }
   }
 
   void _updateCountdown() {
@@ -57,7 +80,6 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     DateTime? nextTime;
 
     if (next == Prayer.none) {
-      // After Isha: next prayer is tomorrow's Fajr
       next = Prayer.fajr;
       final tomorrow = DateComponents.from(now.add(const Duration(days: 1)));
       final tomorrowPrayers = PrayerTimes(
@@ -133,6 +155,73 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     }
   }
 
+  void _showNotificationsSheet() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'تنبيهات الأذان والأذكار',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SwitchListTile(
+                    title: const Text('تنبيهات أوقات الصلوات الخمس'),
+                    subtitle: const Text('إشعار عند دخول وقت كل صلاة'),
+                    value: _prayerNotifsEnabled,
+                    activeColor: AppColors.emerald,
+                    onChanged: (val) async {
+                      setState(() => _prayerNotifsEnabled = val);
+                      setSheetState(() {});
+                      await NotificationService.instance
+                          .schedulePrayerNotifications(_prayerTimes, val);
+                    },
+                  ),
+                  SwitchListTile(
+                    title: const Text('تذكير أذكار الصباح والمساء'),
+                    subtitle: const Text('يومياً 6:30 صباحاً و 5:30 مساءً'),
+                    value: _adhkarNotifsEnabled,
+                    activeColor: AppColors.emerald,
+                    onChanged: (val) async {
+                      setState(() => _adhkarNotifsEnabled = val);
+                      setSheetState(() {});
+                      await NotificationService.instance
+                          .scheduleAdhkarReminders(val);
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        await NotificationService.instance
+                            .showTestNotification();
+                      },
+                      icon: const Icon(Icons.notifications_active_outlined),
+                      label: const Text('إرسال تنبيه تجريبي الآن'),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   String _prayerName(Prayer prayer) {
     switch (prayer) {
       case Prayer.fajr:
@@ -184,6 +273,24 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
       appBar: AppBar(
         title: const Text('سِراج اليوم'),
         actions: [
+          IconButton(
+            tooltip: 'بوصلة القبلة',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const QiblaScreen()),
+              );
+            },
+            icon: const Icon(Icons.explore_outlined),
+          ),
+          IconButton(
+            tooltip: 'التنبيهات',
+            onPressed: _showNotificationsSheet,
+            icon: Icon(
+              (_prayerNotifsEnabled || _adhkarNotifsEnabled)
+                  ? Icons.notifications_active_rounded
+                  : Icons.notifications_none_rounded,
+            ),
+          ),
           IconButton(
             tooltip: 'تحديث الموقع',
             onPressed: () {

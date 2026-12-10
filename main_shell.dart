@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../adhkar/adhkar_screen.dart';
+import '../habits/habit_tracker_screen.dart';
+import '../library/islamic_library_screen.dart';
 import '../prayer_times/prayer_times_screen.dart';
+import '../qibla/qibla_screen.dart';
 import '../quran/quran_screen.dart';
 
 class MainShell extends StatefulWidget {
@@ -18,7 +21,8 @@ class _MainShellState extends State<MainShell> {
     PrayerTimesScreen(),
     QuranScreen(),
     AdhkarScreen(),
-    AboutAppScreen(),
+    HabitTrackerScreen(),
+    MoreHubScreen(),
   ];
 
   @override
@@ -53,9 +57,16 @@ class _MainShellState extends State<MainShell> {
             label: 'الأذكار',
           ),
           NavigationDestination(
-            icon: Icon(Icons.info_outline_rounded),
-            selectedIcon: Icon(Icons.info_rounded, color: AppColors.emerald),
-            label: 'عن التطبيق',
+            icon: Icon(Icons.check_circle_outline_rounded),
+            selectedIcon:
+                Icon(Icons.check_circle_rounded, color: AppColors.emerald),
+            label: 'العبادات',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.grid_view_outlined),
+            selectedIcon:
+                Icon(Icons.grid_view_rounded, color: AppColors.emerald),
+            label: 'المزيد',
           ),
         ],
       ),
@@ -63,38 +74,159 @@ class _MainShellState extends State<MainShell> {
   }
 }
 
-class AboutAppScreen extends StatelessWidget {
-  const AboutAppScreen({super.key});
+class MoreHubScreen extends StatelessWidget {
+  const MoreHubScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('عن سِراج اليوم')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: const [
-          ListTile(
-            leading: Icon(Icons.lightbulb_outline, color: AppColors.gold),
-            title: Text('سِراج اليوم'),
-            subtitle: Text(
-              'السِّراج هو المصباح المضيء؛ صُمّم ليكون رفيقك اليومي للعبادات والأذكار بدون إعلانات.',
-            ),
-          ),
-          Divider(),
-          ListTile(
-            leading: Icon(Icons.verified_user_outlined, color: AppColors.emerald),
-            title: Text('الخصوصية والأذونات'),
-            subtitle: Text(
-              'يُستخدم الموقع الجغرافي محلياً على جهازك لحساب مواقيت الصلاة بدقة ولا تتم مشاركته مع أي جهة.',
-            ),
-          ),
-          Divider(),
-          ListTile(
-            leading: Icon(Icons.code_rounded, color: AppColors.gold),
-            title: Text('المالك والمطور'),
-            subtitle: Text('النُّطْقٌ | An-Nuṭqu\nalywmsiraj@gmail.com'),
-          ),
-        ],
+      appBar: AppBar(title: const Text('المزيد والإعدادات')),
+      body: ValueListenableBuilder<AppThemeSettings>(
+        valueListenable: ThemeController.instance.notifier,
+        builder: (context, settings, _) {
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Card(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.explore_rounded,
+                          color: AppColors.emerald),
+                      title: const Text('بوصلة القبلة'),
+                      subtitle: const Text('تحديد اتجاه الكعبة المشرفة'),
+                      trailing: const Icon(Icons.arrow_forward_ios_rounded,
+                          size: 16),
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                              builder: (_) => const QiblaScreen()),
+                        );
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.library_books_rounded,
+                          color: AppColors.gold),
+                      title: const Text('المكتبة الإسلامية'),
+                      subtitle: const Text(
+                        'أسماء الله الحسنى • خريطة الأنبياء • الأحاديث • المسابقة',
+                      ),
+                      trailing: const Icon(Icons.arrow_forward_ios_rounded,
+                          size: 16),
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                              builder: (_) => const IslamicLibraryScreen()),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                child: Text(
+                  'مظهر التطبيق والألوان المريحة للعين',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+              ),
+              Card(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('لون الخلفية العام:'),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('تلقائي'),
+                            selected: settings.bgMode == AppBgMode.system,
+                            onSelected: (_) => ThemeController.instance
+                                .setBgMode(AppBgMode.system),
+                          ),
+                          ChoiceChip(
+                            label: const Text('كريمي فاتح'),
+                            selected: settings.bgMode == AppBgMode.light,
+                            onSelected: (_) => ThemeController.instance
+                                .setBgMode(AppBgMode.light),
+                          ),
+                          ChoiceChip(
+                            label: const Text('ذهبي هادئ'),
+                            selected: settings.bgMode == AppBgMode.softGold,
+                            onSelected: (_) => ThemeController.instance
+                                .setBgMode(AppBgMode.softGold),
+                          ),
+                          ChoiceChip(
+                            label: const Text('داكن'),
+                            selected: settings.bgMode == AppBgMode.dark,
+                            onSelected: (_) => ThemeController.instance
+                                .setBgMode(AppBgMode.dark),
+                          ),
+                        ],
+                      ),
+                      const Divider(height: 24),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('لون ذهبي هادئ للكلمات'),
+                        subtitle: const Text(
+                          'تلوين النصوص بدرجة ذهبية دافئة مريحة للعين',
+                        ),
+                        value: settings.softGoldText,
+                        activeColor: AppColors.emerald,
+                        onChanged: (val) =>
+                            ThemeController.instance.setSoftGoldText(val),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading:
+                          Icon(Icons.lightbulb_outline, color: AppColors.gold),
+                      title: Text('سِراج اليوم'),
+                      subtitle: Text(
+                        'السِّراج هو المصباح المضيء؛ صُمّم ليكون رفيقك اليومي للعبادات والأذكار بدون إعلانات.',
+                      ),
+                    ),
+                    Divider(height: 1),
+                    ListTile(
+                      leading: Icon(Icons.verified_user_outlined,
+                          color: AppColors.emerald),
+                      title: Text('الخصوصية والأذونات'),
+                      subtitle: Text(
+                        'يُستخدم الموقع الجغرافي محلياً على جهازك لحساب مواقيت الصلاة واتجاه القبلة ولا تتم مشاركته مع أي جهة.',
+                      ),
+                    ),
+                    Divider(height: 1),
+                    ListTile(
+                      leading:
+                          Icon(Icons.code_rounded, color: AppColors.gold),
+                      title: Text('المالك والمطور'),
+                      subtitle:
+                          Text('النُّطْقٌ | An-Nuṭqu\nalywmsiraj@gmail.com'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

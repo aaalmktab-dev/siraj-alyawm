@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../core/theme/app_theme.dart';
 
 class AdhkarScreen extends StatefulWidget {
@@ -18,7 +19,7 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
     _DhikrItem(
       title: 'سيد الاستغفار',
       text:
-          'اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ...',
+          'اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ',
       target: 1,
     ),
     _DhikrItem(
@@ -102,18 +103,37 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                                   fontSize: 13,
                                 ),
                               ),
-                              Chip(
-                                backgroundColor: done
-                                    ? AppColors.emerald
-                                    : AppColors.emerald.withOpacity(0.12),
-                                label: Text(
-                                  done ? 'تم' : '${item.remaining}',
-                                  style: TextStyle(
-                                    color:
-                                        done ? AppColors.cream : AppColors.emerald,
-                                    fontWeight: FontWeight.bold,
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    tooltip: 'مشاركة الذكر',
+                                    icon: const Icon(
+                                      Icons.share_outlined,
+                                      size: 20,
+                                      color: AppColors.gold,
+                                    ),
+                                    onPressed: () {
+                                      Share.share(
+                                        '${item.title}:\n${item.text}\n\n— تطبيق سِراج اليوم',
+                                      );
+                                    },
                                   ),
-                                ),
+                                  Chip(
+                                    backgroundColor: done
+                                        ? AppColors.emerald
+                                        : AppColors.emerald.withOpacity(0.12),
+                                    label: Text(
+                                      done ? 'تم' : '${item.remaining}',
+                                      style: TextStyle(
+                                        color: done
+                                            ? AppColors.cream
+                                            : AppColors.emerald,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),

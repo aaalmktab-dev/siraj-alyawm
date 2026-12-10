@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -83,6 +84,24 @@ class _QuranScreenState extends State<QuranScreen> {
                 onTap: () => _openSurah(_bookmarkedSurah!),
               ),
             ),
+          Container(
+            margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: AppColors.emerald.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.gold.withOpacity(0.4)),
+            ),
+            child: const Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _QuranStat(label: 'السور', value: '114'),
+                _QuranStat(label: 'الآيات', value: '6236'),
+                _QuranStat(label: 'مكية', value: '86'),
+                _QuranStat(label: 'مدنية', value: '28'),
+              ],
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.all(16),
             child: TextField(
@@ -155,7 +174,8 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
   List<_AyahData> _ayahs = [];
   bool _loading = true;
   String? _error;
-  bool _nightMode = false;
+  int _bgModeIndex = 0; // 0: كريمي, 1: ذهبي هادئ, 2: ليلي
+  bool _softGoldText = false;
   double _fontSize = 24;
 
   @override
@@ -290,13 +310,28 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                       fontSize: 16,
                     ),
                   ),
-                  TextButton.icon(
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      _saveBookmark(ayah.numberInSurah);
-                    },
-                    icon: const Icon(Icons.bookmark_add_outlined),
-                    label: const Text('حفظ موضع'),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'مشاركة الآية',
+                        onPressed: () {
+                          Share.share(
+                            '﴿${ayah.text}﴾ [سورة ${widget.surahName}: ${ayah.numberInSurah}]\n\n— تطبيق سِراج اليوم',
+                          );
+                        },
+                        icon: const Icon(Icons.share_outlined,
+                            color: AppColors.gold),
+                      ),
+                      TextButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _saveBookmark(ayah.numberInSurah);
+                        },
+                        icon: const Icon(Icons.bookmark_add_outlined),
+                        label: const Text('حفظ موضع'),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -315,8 +350,14 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = _nightMode ? AppColors.darkBackground : AppColors.cream;
-    final textColor = _nightMode ? AppColors.cream : AppColors.textDark;
+    final bgColor = _bgModeIndex == 2
+        ? AppColors.darkBackground
+        : (_bgModeIndex == 1 ? AppColors.softGoldBackground : AppColors.cream);
+    final textColor = _softGoldText
+        ? (_bgModeIndex == 2
+            ? AppColors.softGoldTextOnDark
+            : AppColors.softGoldTextOnLight)
+        : (_bgModeIndex == 2 ? AppColors.cream : AppColors.textDark);
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -338,18 +379,30 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
             icon: const Icon(Icons.text_increase_rounded),
           ),
           IconButton(
-            tooltip: 'الوضع الليلي للقراءة',
-            onPressed: () => setState(() => _nightMode = !_nightMode),
-            icon: Icon(_nightMode
-                ? Icons.light_mode_rounded
-                : Icons.dark_mode_outlined),
+            tooltip: 'لون الكلمات الذهبي الهادئ',
+            onPressed: () => setState(() => _softGoldText = !_softGoldText),
+            icon: Icon(
+              Icons.format_color_text_rounded,
+              color: _softGoldText ? AppColors.gold : null,
+            ),
+          ),
+          IconButton(
+            tooltip: 'خلفية القراءة (كريمي / ذهبي هادئ / ليلي)',
+            onPressed: () => setState(() => _bgModeIndex = (_bgModeIndex + 1) % 3),
+            icon: Icon(
+              _bgModeIndex == 2
+                  ? Icons.dark_mode_rounded
+                  : (_bgModeIndex == 1
+                      ? Icons.wb_sunny_rounded
+                      : Icons.light_mode_outlined),
+            ),
           ),
         ],
       ),
       body: Stack(
         fit: StackFit.expand,
         children: [
-          if (!_nightMode)
+          if (_bgModeIndex == 0)
             Opacity(
               opacity: 0.35,
               child: Image.asset(
@@ -647,3 +700,31 @@ const Map<int, List<_AyahData>> _offlineFallback = {
     ),
   ],
 };
+
+class _QuranStat extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _QuranStat({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          value,
+          style: const TextStyle(
+            color: AppColors.emerald,
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+          ),
+        ),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 12),
+        ),
+      ],
+    );
+  }
+}

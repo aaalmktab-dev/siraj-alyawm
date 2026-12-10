@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class AppColors {
   static const Color emerald = Color(0xFF0F4C3A);
@@ -7,19 +8,85 @@ class AppColors {
   static const Color textDark = Color(0xFF1C2522);
   static const Color darkBackground = Color(0xFF121917);
   static const Color darkSurface = Color(0xFF1A2421);
+
+  // ألوان ذهبية هادئة ومريحة للعين (اختيارية)
+  static const Color softGoldBackground = Color(0xFFF6EEDB);
+  static const Color softGoldSurface = Color(0xFFEDE2C7);
+  static const Color softGoldTextOnLight = Color(0xFF7B5816);
+  static const Color softGoldTextOnDark = Color(0xFFDCC07C);
+}
+
+enum AppBgMode { system, light, dark, softGold }
+
+class AppThemeSettings {
+  final AppBgMode bgMode;
+  final bool softGoldText;
+
+  const AppThemeSettings({
+    this.bgMode = AppBgMode.system,
+    this.softGoldText = false,
+  });
+
+  AppThemeSettings copyWith({AppBgMode? bgMode, bool? softGoldText}) {
+    return AppThemeSettings(
+      bgMode: bgMode ?? this.bgMode,
+      softGoldText: softGoldText ?? this.softGoldText,
+    );
+  }
+}
+
+class ThemeController {
+  ThemeController._();
+  static final ThemeController instance = ThemeController._();
+
+  final ValueNotifier<AppThemeSettings> notifier =
+      ValueNotifier(const AppThemeSettings());
+
+  Future<void> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final modeIndex = prefs.getInt('theme_bg_mode') ?? 0;
+    final goldText = prefs.getBool('theme_soft_gold_text') ?? false;
+    final safeIndex =
+        modeIndex.clamp(0, AppBgMode.values.length - 1);
+    notifier.value = AppThemeSettings(
+      bgMode: AppBgMode.values[safeIndex],
+      softGoldText: goldText,
+    );
+  }
+
+  Future<void> setBgMode(AppBgMode mode) async {
+    notifier.value = notifier.value.copyWith(bgMode: mode);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('theme_bg_mode', mode.index);
+  }
+
+  Future<void> setSoftGoldText(bool enabled) async {
+    notifier.value = notifier.value.copyWith(softGoldText: enabled);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('theme_soft_gold_text', enabled);
+  }
 }
 
 class AppTheme {
-  static ThemeData get lightTheme {
+  static ThemeData buildLightTheme({
+    required bool isSoftGoldBg,
+    required bool useSoftGoldText,
+  }) {
+    final bg = isSoftGoldBg ? AppColors.softGoldBackground : AppColors.cream;
+    final surface = isSoftGoldBg ? AppColors.softGoldSurface : Colors.white;
+    final bodyColor =
+        useSoftGoldText ? AppColors.softGoldTextOnLight : AppColors.textDark;
+
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
-      scaffoldBackgroundColor: AppColors.cream,
+      scaffoldBackgroundColor: bg,
+      cardColor: surface,
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.emerald,
         primary: AppColors.emerald,
         secondary: AppColors.gold,
-        surface: AppColors.cream,
+        surface: surface,
         brightness: Brightness.light,
       ),
       appBarTheme: const AppBarTheme(
@@ -28,24 +95,27 @@ class AppTheme {
         elevation: 0,
         centerTitle: true,
       ),
-      textTheme: const TextTheme(
+      textTheme: TextTheme(
         headlineMedium: TextStyle(
-          color: AppColors.textDark,
+          color: bodyColor,
           fontWeight: FontWeight.bold,
         ),
-        bodyLarge: TextStyle(
-          color: AppColors.textDark,
-          height: 1.6,
-        ),
+        bodyLarge: TextStyle(color: bodyColor, height: 1.6),
+        bodyMedium: TextStyle(color: bodyColor, height: 1.5),
+        titleMedium: TextStyle(color: bodyColor, fontWeight: FontWeight.w600),
       ),
     );
   }
 
-  static ThemeData get darkTheme {
+  static ThemeData buildDarkTheme({required bool useSoftGoldText}) {
+    final bodyColor =
+        useSoftGoldText ? AppColors.softGoldTextOnDark : AppColors.cream;
+
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: AppColors.darkBackground,
+      cardColor: AppColors.darkSurface,
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.emerald,
         primary: AppColors.emerald,
@@ -58,6 +128,15 @@ class AppTheme {
         foregroundColor: AppColors.cream,
         elevation: 0,
         centerTitle: true,
+      ),
+      textTheme: TextTheme(
+        headlineMedium: TextStyle(
+          color: bodyColor,
+          fontWeight: FontWeight.bold,
+        ),
+        bodyLarge: TextStyle(color: bodyColor, height: 1.6),
+        bodyMedium: TextStyle(color: bodyColor, height: 1.5),
+        titleMedium: TextStyle(color: bodyColor, fontWeight: FontWeight.w600),
       ),
     );
   }

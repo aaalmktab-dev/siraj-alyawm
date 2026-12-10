@@ -1,7 +1,7 @@
 name: siraj_alyawm
 description: "تطبيق سِراج اليوم — رفيقك اليومي للعبادات والأذكار بدون إعلانات. المالك والمطور: النُّطْقٌ | An-Nuṭqu"
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+4
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -17,6 +17,10 @@ dependencies:
   geolocator: ^13.0.2
   http: ^1.2.2
   shared_preferences: ^2.3.2
+  flutter_compass: ^0.8.1
+  flutter_local_notifications: ^18.0.1
+  timezone: ^0.10.0
+  share_plus: ^10.1.4
 
 dev_dependencies:
   flutter_test:
@@ -27,7 +31,7 @@ dev_dependencies:
 flutter_launcher_icons:
   android: true
   image_path: "assets/icon/app_icon.jpg"
-  adaptive_icon_background: "#0F4C3A"
+  adaptive_icon_background: "#165745"
   adaptive_icon_foreground: "assets/icon/app_icon.jpg"
 
 flutter:
