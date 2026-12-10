@@ -16,7 +16,7 @@ jobs:
 
       - name: Organize Flutter structure if files are in root
         run: |
-          mkdir -p lib/core/theme lib/core/services lib/features/splash lib/features/home lib/features/prayer_times lib/features/adhkar lib/features/quran lib/features/qibla lib/features/habits lib/features/library assets/icon assets/images assets/data assets/audio
+          mkdir -p lib/core/theme lib/core/services lib/features/splash lib/features/home lib/features/prayer_times lib/features/adhkar lib/features/quran lib/features/qibla lib/features/habits lib/features/library assets/icon assets/images assets/data assets/audio assets/fonts
           [ -f main.dart ] && mv main.dart lib/main.dart || true
           [ -f app_theme.dart ] && mv app_theme.dart lib/core/theme/app_theme.dart || true
           [ -f notification_service.dart ] && mv notification_service.dart lib/core/services/notification_service.dart || true
@@ -30,6 +30,7 @@ jobs:
           [ -f qibla_screen.dart ] && mv qibla_screen.dart lib/features/qibla/qibla_screen.dart || true
           [ -f habit_tracker_screen.dart ] && mv habit_tracker_screen.dart lib/features/habits/habit_tracker_screen.dart || true
           [ -f islamic_library_screen.dart ] && mv islamic_library_screen.dart lib/features/library/islamic_library_screen.dart || true
+          [ -f food_water_adab_screen.dart ] && mv food_water_adab_screen.dart lib/features/library/food_water_adab_screen.dart || true
           [ -f app_icon.jpg ] && mv app_icon.jpg assets/icon/app_icon.jpg || true
           [ -f bg_emerald_geometric.jpg ] && mv bg_emerald_geometric.jpg assets/images/bg_emerald_geometric.jpg || true
           [ -f bg_cream_reading.jpg ] && mv bg_cream_reading.jpg assets/images/bg_cream_reading.jpg || true
@@ -39,6 +40,7 @@ jobs:
           [ -f prophets.json ] && mv prophets.json assets/data/prophets.json || true
           [ -f hadiths.json ] && mv hadiths.json assets/data/hadiths.json || true
           [ -f quiz_questions.json ] && mv quiz_questions.json assets/data/quiz_questions.json || true
+          [ -f seerah.json ] && mv seerah.json assets/data/seerah.json || true
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -106,7 +108,7 @@ jobs:
           if "<queries>" in text and "android.intent.action.VIEW" not in text:
               text = text.replace(
                   "</queries>",
-                  '        <intent>\n            <action android:name="android.intent.action.VIEW" />\n            <data android:scheme="https" />\n        </intent>\n    </queries>',
+                  '        <intent>\n            <action android:name="android.intent.action.VIEW" />\n            <data android:scheme="https" />\n        </intent>\n        <intent>\n            <action android:name="android.intent.action.SENDTO" />\n            <data android:scheme="mailto" />\n        </intent>\n    </queries>',
                   1,
               )
 
@@ -220,6 +222,17 @@ jobs:
                   )
               groovy_path.write_text(g, encoding="utf-8")
           EOF
+
+      - name: Download Arabic Fonts (Cairo, Aref Ruqaa, Amiri)
+        run: |
+          mkdir -p assets/fonts
+          curl -fsSL "https://github.com/google/fonts/raw/main/ofl/cairo/Cairo%5Bslnt%2Cwght%5D.ttf" -o assets/fonts/Cairo-Regular.ttf
+          cp assets/fonts/Cairo-Regular.ttf assets/fonts/Cairo-Bold.ttf
+          curl -fsSL "https://github.com/google/fonts/raw/main/ofl/arefruqaa/ArefRuqaa-Regular.ttf" -o assets/fonts/ArefRuqaa-Regular.ttf
+          curl -fsSL "https://github.com/google/fonts/raw/main/ofl/arefruqaa/ArefRuqaa-Bold.ttf" -o assets/fonts/ArefRuqaa-Bold.ttf
+          curl -fsSL "https://github.com/google/fonts/raw/main/ofl/amiri/Amiri-Regular.ttf" -o assets/fonts/Amiri-Regular.ttf
+          curl -fsSL "https://github.com/google/fonts/raw/main/ofl/amiri/Amiri-Bold.ttf" -o assets/fonts/Amiri-Bold.ttf
+          ls -lh assets/fonts/
 
       - name: Install dependencies
         run: flutter pub get
