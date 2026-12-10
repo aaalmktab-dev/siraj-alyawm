@@ -22,6 +22,7 @@ jobs:
           [ -f notification_service.dart ] && mv notification_service.dart lib/core/services/notification_service.dart || true
           [ -f splash_screen.dart ] && mv splash_screen.dart lib/features/splash/splash_screen.dart || true
           [ -f main_shell.dart ] && mv main_shell.dart lib/features/home/main_shell.dart || true
+          [ -f user_guide_screen.dart ] && mv user_guide_screen.dart lib/features/home/user_guide_screen.dart || true
           [ -f prayer_times_screen.dart ] && mv prayer_times_screen.dart lib/features/prayer_times/prayer_times_screen.dart || true
           [ -f adhkar_screen.dart ] && mv adhkar_screen.dart lib/features/adhkar/adhkar_screen.dart || true
           [ -f quran_screen.dart ] && mv quran_screen.dart lib/features/quran/quran_screen.dart || true
@@ -33,6 +34,8 @@ jobs:
           [ -f bg_cream_reading.jpg ] && mv bg_cream_reading.jpg assets/images/bg_cream_reading.jpg || true
           [ -f bg_dawn_gradient.jpg ] && mv bg_dawn_gradient.jpg assets/images/bg_dawn_gradient.jpg || true
           [ -f welcome_duas.json ] && mv welcome_duas.json assets/data/welcome_duas.json || true
+          [ -f adhkar_and_duas.json ] && mv adhkar_and_duas.json assets/data/adhkar_and_duas.json || true
+          [ -f prophets.json ] && mv prophets.json assets/data/prophets.json || true
           [ -f hadiths.json ] && mv hadiths.json assets/data/hadiths.json || true
           [ -f quiz_questions.json ] && mv quiz_questions.json assets/data/quiz_questions.json || true
 
@@ -56,7 +59,6 @@ jobs:
           python3 - << 'EOF'
           from pathlib import Path
 
-          # 1. Patch AndroidManifest.xml
           manifest_path = Path("android/app/src/main/AndroidManifest.xml")
           text = manifest_path.read_text(encoding="utf-8")
           text = text.replace('android:label="siraj_alyawm"', 'android:label="سِراج اليوم"')
@@ -73,7 +75,6 @@ jobs:
               text = text.replace("<application", perms + "    <application", 1)
           manifest_path.write_text(text, encoding="utf-8")
 
-          # 2. Patch build.gradle.kts or build.gradle for coreLibraryDesugaring
           kts_path = Path("android/app/build.gradle.kts")
           groovy_path = Path("android/app/build.gradle")
 
