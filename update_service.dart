@@ -22,7 +22,7 @@ class UpdateService {
 
   static const String currentVersion = '1.2.0';
   static const String _latestReleaseApi =
-      'https://api.github.com/repos/aaaalmktab-dev/siraj-alyawm/releases/latest';
+      'https://api.github.com/repos/aaalmktab-dev/siraj-alyawm/releases/latest';
 
   Future<UpdateInfo?> checkForUpdate() async {
     try {
@@ -43,7 +43,7 @@ class UpdateService {
       }
 
       String downloadUrl = data['html_url'] as String? ??
-          'https://github.com/aaaalmktab-dev/siraj-alyawm/releases/latest';
+          'https://github.com/aaalmktab-dev/siraj-alyawm/releases/latest';
       final assets = data['assets'] as List<dynamic>? ?? [];
       for (final asset in assets) {
         final m = asset as Map<String, dynamic>;
