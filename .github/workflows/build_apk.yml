@@ -1,4 +1,4 @@
-name: Build Siraj Al-Yawm APK
+name: Build Siraj Al-Yawm APK & AAB
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
 
 jobs:
   build_android:
-    name: Build Android Release APK
+    name: Build Android Release APK & AAB
     runs-on: ubuntu-latest
 
     steps:
@@ -52,10 +52,23 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Generate Android wrapper and configure permissions, receivers, desugaring & app name
+      - name: Generate Android wrapper and configure permissions, receivers, desugaring & signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           if [ ! -d "android" ]; then
             flutter create . --platforms=android --org com.annutqu --project-name siraj_alyawm
+          fi
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+            cat << PROPS > android/key.properties
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=upload-keystore.jks
+          PROPS
           fi
           python3 - << 'EOF'
           from pathlib import Path
@@ -101,6 +114,7 @@ jobs:
 
           kts_path = Path("android/app/build.gradle.kts")
           groovy_path = Path("android/app/build.gradle")
+          has_key_props = Path("android/key.properties").exists()
 
           if kts_path.exists():
               g = kts_path.read_text(encoding="utf-8")
@@ -125,7 +139,36 @@ jobs:
                       )
                   else:
                       g += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+
+              if has_key_props and "signingConfigs" not in g:
+                  imports = (
+                      "import java.util.Properties\n"
+                      "import java.io.FileInputStream\n\n"
+                      "val keystoreProperties = Properties()\n"
+                      'val keystorePropertiesFile = rootProject.file("key.properties")\n'
+                      "if (keystorePropertiesFile.exists()) {\n"
+                      "    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n"
+                      "}\n\n"
+                  )
+                  g = imports + g
+                  signing_block = (
+                      "    signingConfigs {\n"
+                      '        create("release") {\n'
+                      '            keyAlias = keystoreProperties.getProperty("keyAlias")\n'
+                      '            keyPassword = keystoreProperties.getProperty("keyPassword")\n'
+                      '            storeFile = file(keystoreProperties.getProperty("storeFile"))\n'
+                      '            storePassword = keystoreProperties.getProperty("storePassword")\n'
+                      "        }\n"
+                      "    }\n\n"
+                      "    buildTypes {"
+                  )
+                  g = g.replace("    buildTypes {", signing_block, 1)
+                  g = g.replace(
+                      'signingConfig = signingConfigs.getByName("debug")',
+                      'signingConfig = signingConfigs.getByName("release")',
+                  )
               kts_path.write_text(g, encoding="utf-8")
+
           elif groovy_path.exists():
               g = groovy_path.read_text(encoding="utf-8")
               if "coreLibraryDesugaringEnabled" not in g:
@@ -149,6 +192,32 @@ jobs:
                       )
                   else:
                       g += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+
+              if has_key_props and "signingConfigs" not in g:
+                  props_block = (
+                      "def keystoreProperties = new Properties()\n"
+                      "def keystorePropertiesFile = rootProject.file('key.properties')\n"
+                      "if (keystorePropertiesFile.exists()) {\n"
+                      "    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))\n"
+                      "}\n\n"
+                  )
+                  g = props_block + g
+                  signing_block = (
+                      "    signingConfigs {\n"
+                      "        release {\n"
+                      "            keyAlias keystoreProperties['keyAlias']\n"
+                      "            keyPassword keystoreProperties['keyPassword']\n"
+                      "            storeFile file(keystoreProperties['storeFile'])\n"
+                      "            storePassword keystoreProperties['storePassword']\n"
+                      "        }\n"
+                      "    }\n\n"
+                      "    buildTypes {"
+                  )
+                  g = g.replace("    buildTypes {", signing_block, 1)
+                  g = g.replace(
+                      "signingConfig signingConfigs.debug",
+                      "signingConfig signingConfigs.release",
+                  )
               groovy_path.write_text(g, encoding="utf-8")
           EOF
 
@@ -161,9 +230,14 @@ jobs:
       - name: Build APK
         run: flutter build apk --release
 
-      - name: Upload APK Artifact
+      - name: Build App Bundle (for Google Play)
+        run: flutter build appbundle --release
+
+      - name: Upload APK & AAB Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: siraj-alyawm-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/bundle/release/app-release.aab
           retention-days: 30
