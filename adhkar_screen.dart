@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -10,145 +13,206 @@ class AdhkarScreen extends StatefulWidget {
 }
 
 class _AdhkarScreenState extends State<AdhkarScreen> {
-  final List<_DhikrItem> _adhkar = [
-    _DhikrItem(
-      title: 'أذكار الصباح والمساء',
-      text: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ',
-      target: 100,
-    ),
-    _DhikrItem(
-      title: 'سيد الاستغفار',
-      text:
-          'اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ',
-      target: 1,
-    ),
-    _DhikrItem(
-      title: 'التهليل',
-      text:
-          'لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ',
-      target: 10,
-    ),
-    _DhikrItem(
-      title: 'الحوقلة',
-      text: 'لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ',
-      target: 33,
-    ),
-  ];
+  Map<String, List<_DhikrItem>> _categories = {};
+  String _selectedCategory = 'أذكار الصباح';
+  bool _loading = true;
 
   int _tasbihCount = 0;
   String _selectedTasbih = 'سبحان الله';
-  final List<String> _tasbihOptions = [
+  final List<String> _tasbihOptions = const [
     'سبحان الله',
     'الحمد لله',
     'الله أكبر',
     'لا إله إلا الله',
     'أستغفر الله',
+    'اللهم صلّ على محمد',
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _loadAdhkar();
+  }
+
+  Future<void> _loadAdhkar() async {
+    try {
+      final raw = await rootBundle.loadString('assets/data/adhkar_and_duas.json');
+      final decoded = json.decode(raw) as Map<String, dynamic>;
+      final parsed = <String, List<_DhikrItem>>{};
+      for (final entry in decoded.entries) {
+        final list = (entry.value as List<dynamic>).map((item) {
+          final m = item as Map<String, dynamic>;
+          return _DhikrItem(
+            title: m['title'] as String,
+            text: m['text'] as String,
+            target: m['count'] as int,
+          );
+        }).toList();
+        parsed[entry.key] = list;
+      }
+      if (mounted) {
+        setState(() {
+          _categories = parsed;
+          if (parsed.isNotEmpty && !parsed.containsKey(_selectedCategory)) {
+            _selectedCategory = parsed.keys.first;
+          }
+          _loading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final currentItems = _categories[_selectedCategory] ?? [];
+
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('الأذكار والسبحة'),
+          title: const Text('الأذكار والأدعية والسبحة'),
           bottom: const TabBar(
             indicatorColor: AppColors.gold,
             labelColor: AppColors.cream,
             unselectedLabelColor: Colors.white70,
             tabs: [
-              Tab(text: 'الأذكار اليومية'),
+              Tab(text: 'الأذكار والأدعية'),
               Tab(text: 'السبحة الإلكترونية'),
             ],
           ),
         ),
         body: TabBarView(
           children: [
-            ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: _adhkar.length,
-              itemBuilder: (context, index) {
-                final item = _adhkar[index];
-                final done = item.remaining == 0;
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(
-                      color: done
-                          ? AppColors.emerald
-                          : Colors.grey.withOpacity(0.2),
-                    ),
-                  ),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () {
-                      if (item.remaining > 0) {
-                        setState(() => item.remaining--);
-                      }
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                item.title,
-                                style: const TextStyle(
-                                  color: AppColors.gold,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
+            _loading
+                ? const Center(
+                    child: CircularProgressIndicator(color: AppColors.emerald))
+                : Column(
+                    children: [
+                      SizedBox(
+                        height: 54,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 8),
+                          children: _categories.keys.map((cat) {
+                            final selected = cat == _selectedCategory;
+                            return Padding(
+                              padding: const EdgeInsets.only(left: 8),
+                              child: ChoiceChip(
+                                label: Text(cat),
+                                selected: selected,
+                                selectedColor: AppColors.emerald,
+                                labelStyle: TextStyle(
+                                  color: selected ? AppColors.cream : null,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                onSelected: (_) {
+                                  setState(() => _selectedCategory = cat);
+                                },
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                      Expanded(
+                        child: ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                          itemCount: currentItems.length,
+                          itemBuilder: (context, index) {
+                            final item = currentItems[index];
+                            final done = item.remaining == 0;
+                            return Card(
+                              margin: const EdgeInsets.only(bottom: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                                side: BorderSide(
+                                  color: done
+                                      ? AppColors.emerald
+                                      : Colors.grey.withOpacity(0.2),
                                 ),
                               ),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    tooltip: 'مشاركة الذكر',
-                                    icon: const Icon(
-                                      Icons.share_outlined,
-                                      size: 20,
-                                      color: AppColors.gold,
-                                    ),
-                                    onPressed: () {
-                                      Share.share(
-                                        '${item.title}:\n${item.text}\n\n— تطبيق سِراج اليوم',
-                                      );
-                                    },
-                                  ),
-                                  Chip(
-                                    backgroundColor: done
-                                        ? AppColors.emerald
-                                        : AppColors.emerald.withOpacity(0.12),
-                                    label: Text(
-                                      done ? 'تم' : '${item.remaining}',
-                                      style: TextStyle(
-                                        color: done
-                                            ? AppColors.cream
-                                            : AppColors.emerald,
-                                        fontWeight: FontWeight.bold,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(16),
+                                onTap: () {
+                                  if (item.remaining > 0) {
+                                    setState(() => item.remaining--);
+                                  }
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              item.title,
+                                              style: const TextStyle(
+                                                color: AppColors.gold,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 13.5,
+                                              ),
+                                            ),
+                                          ),
+                                          Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              IconButton(
+                                                tooltip: 'مشاركة',
+                                                icon: const Icon(
+                                                  Icons.share_outlined,
+                                                  size: 20,
+                                                  color: AppColors.gold,
+                                                ),
+                                                onPressed: () {
+                                                  Share.share(
+                                                    '${item.title}:\n${item.text}\n\n— تطبيق سِراج اليوم',
+                                                  );
+                                                },
+                                              ),
+                                              Chip(
+                                                backgroundColor: done
+                                                    ? AppColors.emerald
+                                                    : AppColors.emerald
+                                                        .withOpacity(0.12),
+                                                label: Text(
+                                                  done
+                                                      ? 'تم'
+                                                      : '${item.remaining}',
+                                                  style: TextStyle(
+                                                    color: done
+                                                        ? AppColors.cream
+                                                        : AppColors.emerald,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
                                       ),
-                                    ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        item.text,
+                                        style: const TextStyle(
+                                            fontSize: 17, height: 1.75),
+                                      ),
+                                    ],
                                   ),
-                                ],
+                                ),
                               ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            item.text,
-                            style: const TextStyle(fontSize: 17, height: 1.7),
-                          ),
-                        ],
+                            );
+                          },
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                );
-              },
-            ),
             Padding(
               padding: const EdgeInsets.all(24),
               child: Column(
@@ -207,8 +271,9 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                             _selectedTasbih,
                             style: const TextStyle(
                               color: AppColors.gold,
-                              fontSize: 16,
+                              fontSize: 15,
                             ),
+                            textAlign: TextAlign.center,
                           ),
                         ],
                       ),

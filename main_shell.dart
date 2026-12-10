@@ -6,6 +6,7 @@ import '../library/islamic_library_screen.dart';
 import '../prayer_times/prayer_times_screen.dart';
 import '../qibla/qibla_screen.dart';
 import '../quran/quran_screen.dart';
+import 'user_guide_screen.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -113,7 +114,7 @@ class MoreHubScreen extends StatelessWidget {
                           color: AppColors.gold),
                       title: const Text('المكتبة الإسلامية'),
                       subtitle: const Text(
-                        'أسماء الله الحسنى • خريطة الأنبياء • الأحاديث • المسابقة',
+                        'أسماء الله الحسنى • قصص الأنبياء • 200 حديث • 1000 سؤال',
                       ),
                       trailing: const Icon(Icons.arrow_forward_ios_rounded,
                           size: 16),
@@ -121,6 +122,23 @@ class MoreHubScreen extends StatelessWidget {
                         Navigator.of(context).push(
                           MaterialPageRoute(
                               builder: (_) => const IslamicLibraryScreen()),
+                        );
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.help_outline_rounded,
+                          color: AppColors.emerald),
+                      title: const Text('دليل استخدام التطبيق'),
+                      subtitle: const Text(
+                        'شرح واضح للوصول إلى جميع ميزات سِراج اليوم',
+                      ),
+                      trailing: const Icon(Icons.arrow_forward_ios_rounded,
+                          size: 16),
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                              builder: (_) => const UserGuideScreen()),
                         );
                       },
                     ),

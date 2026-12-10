@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -113,11 +114,45 @@ class _NamesOfAllahTabState extends State<_NamesOfAllahTab> {
   }
 }
 
-class _ProphetsTab extends StatelessWidget {
+class _ProphetsTab extends StatefulWidget {
   const _ProphetsTab();
 
   @override
+  State<_ProphetsTab> createState() => _ProphetsTabState();
+}
+
+class _ProphetsTabState extends State<_ProphetsTab> {
+  List<Map<String, dynamic>> _prophets = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProphets();
+  }
+
+  Future<void> _loadProphets() async {
+    try {
+      final raw = await rootBundle.loadString('assets/data/prophets.json');
+      final list = json.decode(raw) as List<dynamic>;
+      if (mounted) {
+        setState(() {
+          _prophets = list.cast<Map<String, dynamic>>();
+          _loading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return const Center(
+          child: CircularProgressIndicator(color: AppColors.emerald));
+    }
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -173,20 +208,18 @@ class _ProphetsTab extends StatelessWidget {
         ),
         const SizedBox(height: 18),
         const Text(
-          'خريطة الأنبياء المذكورين في القرآن الكريم (25 نبياً)',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+          'خريطة وقصص الأنبياء (اضغط لقراءة القصة كاملة)',
+          style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 10),
-        ..._prophetsTimeline.asMap().entries.map((entry) {
-          final idx = entry.key + 1;
-          final p = entry.value;
+        ..._prophets.map((p) {
           return Card(
             margin: const EdgeInsets.only(bottom: 10),
             child: ListTile(
               leading: CircleAvatar(
                 backgroundColor: AppColors.gold.withOpacity(0.2),
                 child: Text(
-                  '$idx',
+                  '${p['id']}',
                   style: const TextStyle(
                     color: AppColors.emerald,
                     fontWeight: FontWeight.bold,
@@ -194,14 +227,137 @@ class _ProphetsTab extends StatelessWidget {
                 ),
               ),
               title: Text(
-                p.$1,
+                p['name'] as String,
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-              subtitle: Text(p.$2),
+              subtitle: Text('${p['title']} • ${p['people']}'),
+              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 15),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ProphetDetailScreen(prophet: p),
+                  ),
+                );
+              },
             ),
           );
         }),
       ],
+    );
+  }
+}
+
+class ProphetDetailScreen extends StatelessWidget {
+  final Map<String, dynamic> prophet;
+
+  const ProphetDetailScreen({super.key, required this.prophet});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(prophet['name'] as String)),
+      body: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [AppColors.emerald, Color(0xFF0A3629)],
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+              ),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  prophet['title'] as String,
+                  style: const TextStyle(
+                    color: AppColors.gold,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'القوم: ${prophet['people']}',
+                  style: const TextStyle(color: AppColors.cream, fontSize: 14),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'أبرز السور: ${prophet['surahs']}',
+                  style: TextStyle(
+                    color: AppColors.cream.withOpacity(0.85),
+                    fontSize: 13.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          _StorySectionCard(
+            icon: Icons.auto_stories_rounded,
+            title: 'القصة والدعوة',
+            body: prophet['story'] as String,
+          ),
+          _StorySectionCard(
+            icon: Icons.bolt_rounded,
+            title: 'أبرز المواقف والمعجزات',
+            body: prophet['highlights'] as String,
+          ),
+          _StorySectionCard(
+            icon: Icons.lightbulb_outline_rounded,
+            title: 'الدروس المستفادة',
+            body: prophet['lessons'] as String,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StorySectionCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String body;
+
+  const _StorySectionCard({
+    required this.icon,
+    required this.title,
+    required this.body,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, color: AppColors.gold),
+                const SizedBox(width: 8),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: AppColors.emerald,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(body, style: const TextStyle(fontSize: 15.5, height: 1.8)),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -215,6 +371,7 @@ class _HadithsTab extends StatefulWidget {
 
 class _HadithsTabState extends State<_HadithsTab> {
   List<Map<String, dynamic>> _hadiths = [];
+  String _query = '';
   bool _loading = true;
 
   @override
@@ -244,79 +401,121 @@ class _HadithsTabState extends State<_HadithsTab> {
       return const Center(
           child: CircularProgressIndicator(color: AppColors.emerald));
     }
-    if (_hadiths.isEmpty) {
-      return const Center(child: Text('لا توجد أحاديث محملة حالياً.'));
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: _hadiths.length,
-      itemBuilder: (context, index) {
-        final h = _hadiths[index];
-        return Card(
-          margin: const EdgeInsets.only(bottom: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: AppColors.gold.withOpacity(0.35)),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        h['title'] ?? '',
-                        style: const TextStyle(
-                          color: AppColors.emerald,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'مشاركة الحديث',
-                      icon: const Icon(Icons.share_outlined,
-                          color: AppColors.gold),
-                      onPressed: () {
-                        Share.share(
-                          '${h['text']}\n\nالحكم: ${h['grade']}\nالتخريج: ${h['source']}\n\n— تطبيق سِراج اليوم',
-                        );
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  h['text'] ?? '',
-                  style: const TextStyle(fontSize: 16, height: 1.8),
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    Chip(
-                      label: Text('الحكم: ${h['grade']}'),
-                      backgroundColor: AppColors.emerald.withOpacity(0.12),
-                    ),
-                    Chip(
-                      label: Text('التخريج: ${h['source']}'),
-                      backgroundColor: AppColors.gold.withOpacity(0.15),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'الشرح: ${h['explanation']}',
-                  style: const TextStyle(fontSize: 14, height: 1.6),
-                ),
-              ],
+
+    final filtered = _hadiths.where((h) {
+      final q = _query.trim();
+      if (q.isEmpty) return true;
+      return (h['title'] ?? '').toString().contains(q) ||
+          (h['text'] ?? '').toString().contains(q) ||
+          (h['source'] ?? '').toString().contains(q);
+    }).toList();
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+          child: TextField(
+            decoration: InputDecoration(
+              hintText: 'ابحث في ${_hadiths.length} حديث نبوي...',
+              prefixIcon: const Icon(Icons.search_rounded),
+              filled: true,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none,
+              ),
             ),
+            onChanged: (v) => setState(() => _query = v),
           ),
-        );
-      },
+        ),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+            itemCount: filtered.length,
+            itemBuilder: (context, index) {
+              final h = filtered[index];
+              return Card(
+                margin: const EdgeInsets.only(bottom: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(color: AppColors.gold.withOpacity(0.35)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 14,
+                            backgroundColor:
+                                AppColors.emerald.withOpacity(0.12),
+                            child: Text(
+                              '${h['id']}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.emerald,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              h['title'] ?? '',
+                              style: const TextStyle(
+                                color: AppColors.emerald,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'مشاركة الحديث',
+                            icon: const Icon(Icons.share_outlined,
+                                color: AppColors.gold),
+                            onPressed: () {
+                              Share.share(
+                                '${h['text']}\n\nالحكم: ${h['grade']}\nالتخريج: ${h['source']}\n\n— تطبيق سِراج اليوم',
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        h['text'] ?? '',
+                        style: const TextStyle(fontSize: 16, height: 1.8),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          Chip(
+                            label: Text('الحكم: ${h['grade']}'),
+                            backgroundColor:
+                                AppColors.emerald.withOpacity(0.12),
+                          ),
+                          Chip(
+                            label: Text('التخريج: ${h['source']}'),
+                            backgroundColor: AppColors.gold.withOpacity(0.15),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'الشرح: ${h['explanation']}',
+                        style: const TextStyle(fontSize: 14, height: 1.6),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }
@@ -329,11 +528,13 @@ class _QuizTab extends StatefulWidget {
 }
 
 class _QuizTabState extends State<_QuizTab> {
-  List<Map<String, dynamic>> _questions = [];
+  List<Map<String, dynamic>> _allQuestions = [];
+  List<Map<String, dynamic>> _roundQuestions = [];
   int _currentIndex = 0;
   int _score = 0;
   int? _selectedOption;
   bool _loading = true;
+  static const int _roundSize = 20;
 
   @override
   void initState() {
@@ -347,19 +548,29 @@ class _QuizTabState extends State<_QuizTab> {
           await rootBundle.loadString('assets/data/quiz_questions.json');
       final list = json.decode(raw) as List<dynamic>;
       if (mounted) {
-        setState(() {
-          _questions = list.cast<Map<String, dynamic>>();
-          _loading = false;
-        });
+        _allQuestions = list.cast<Map<String, dynamic>>();
+        _startNewRound();
       }
     } catch (_) {
       if (mounted) setState(() => _loading = false);
     }
   }
 
+  void _startNewRound() {
+    final copy = List<Map<String, dynamic>>.from(_allQuestions);
+    copy.shuffle(Random());
+    setState(() {
+      _roundQuestions = copy.take(min(_roundSize, copy.length)).toList();
+      _currentIndex = 0;
+      _score = 0;
+      _selectedOption = null;
+      _loading = false;
+    });
+  }
+
   void _select(int idx) {
     if (_selectedOption != null) return;
-    final correct = _questions[_currentIndex]['correctIndex'] as int;
+    final correct = _roundQuestions[_currentIndex]['correctIndex'] as int;
     setState(() {
       _selectedOption = idx;
       if (idx == correct) _score++;
@@ -373,24 +584,16 @@ class _QuizTabState extends State<_QuizTab> {
     });
   }
 
-  void _restart() {
-    setState(() {
-      _currentIndex = 0;
-      _score = 0;
-      _selectedOption = null;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     if (_loading) {
       return const Center(
           child: CircularProgressIndicator(color: AppColors.emerald));
     }
-    if (_questions.isEmpty) {
+    if (_roundQuestions.isEmpty) {
       return const Center(child: Text('لا توجد أسئلة محملة حالياً.'));
     }
-    if (_currentIndex >= _questions.length) {
+    if (_currentIndex >= _roundQuestions.length) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -401,17 +604,19 @@ class _QuizTabState extends State<_QuizTab> {
                   size: 72, color: AppColors.gold),
               const SizedBox(height: 16),
               Text(
-                'أحسنت! نتيجتك: $_score من ${_questions.length}',
+                'أحسنت! نتيجتك: $_score من ${_roundQuestions.length}',
                 style: const TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
                 ),
               ),
+              const SizedBox(height: 8),
+              Text('بنك الأسئلة الكلي: ${_allQuestions.length} سؤال'),
               const SizedBox(height: 20),
               ElevatedButton.icon(
-                onPressed: _restart,
+                onPressed: _startNewRound,
                 icon: const Icon(Icons.refresh_rounded),
-                label: const Text('إعادة المسابقة'),
+                label: const Text('جولة جديدة (20 سؤالاً)'),
               ),
             ],
           ),
@@ -419,7 +624,7 @@ class _QuizTabState extends State<_QuizTab> {
       );
     }
 
-    final q = _questions[_currentIndex];
+    final q = _roundQuestions[_currentIndex];
     final options = (q['options'] as List<dynamic>).cast<String>();
     final correct = q['correctIndex'] as int;
 
@@ -430,10 +635,11 @@ class _QuizTabState extends State<_QuizTab> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'السؤال ${_currentIndex + 1} من ${_questions.length}',
+              'السؤال ${_currentIndex + 1} من ${_roundQuestions.length} (من أصل ${_allQuestions.length})',
               style: const TextStyle(
                 color: AppColors.gold,
                 fontWeight: FontWeight.bold,
+                fontSize: 13,
               ),
             ),
             Text(
@@ -518,34 +724,6 @@ class _QuizTabState extends State<_QuizTab> {
     );
   }
 }
-
-const List<(String, String)> _prophetsTimeline = [
-  ('آدم عليه السلام', 'أبو البشر وأول الأنبياء، خلقه الله بيده وأسجد له الملائكة.'),
-  ('إدريس عليه السلام', 'نبي كريم رفعه الله مكاناً علياً، واشتُهر بالصدق والحكمة.'),
-  ('نوح عليه السلام', 'أول الرسل إلى أهل الأرض، دعا قومه 950 عاماً وبنى السفينة.'),
-  ('هود عليه السلام', 'أُرسل إلى قوم عاد يدعوهم إلى التوحيد وترك الكِبر.'),
-  ('صالح عليه السلام', 'أُرسل إلى قوم ثمود وكانت آيته الناقة.'),
-  ('إبراهيم عليه السلام', 'خليل الرحمن وأبو الأنبياء، بنى الكعبة المشرفة مع ابنه إسماعيل.'),
-  ('لوط عليه السلام', 'آمن مع إبراهيم عليه السلام وأُرسل إلى قومه ينهاهم عن الفاحشة.'),
-  ('إسماعيل عليه السلام', 'ذبيح الله وابن إبراهيم عليه السلام، وشارك في بناء الكعبة.'),
-  ('إسحاق عليه السلام', 'ابن إبراهيم عليه السلام وأبو نبي الله يعقوب.'),
-  ('يعقوب عليه السلام', 'هو إسرائيل عليه السلام، أبو الأسباط الاثني عشر ومنهم يوسف.'),
-  ('يوسف عليه السلام', 'الصديق ابن يعقوب، آتاه الله الحسن وتأويل الأحاديث ومكّنه في مصر.'),
-  ('أيوب عليه السلام', 'نبي الصبر والشكر، ابتلاه الله في صحته وماله فصبر فأبدله خيراً.'),
-  ('شعيب عليه السلام', 'خطيب الأنبياء، أُرسل إلى أهل مدين يدعوهم للتوحيد والعدل في الميزان.'),
-  ('موسى عليه السلام', 'كليم الله وأكثر الأنبياء ذكراً في القرآن، أُرسل إلى فرعون وبني إسرائيل.'),
-  ('هارون عليه السلام', 'أخو موسى عليه السلام ووزيره وشريكه في تبليغ الرسالة.'),
-  ('ذو الكفل عليه السلام', 'نبي صالح من الصابرين أثنى الله عليه في القرآن الكريم.'),
-  ('داود عليه السلام', 'جمع الله له الملك والنبوة، وآتاه الزبور وألان له الحديد.'),
-  ('سليمان عليه السلام', 'ابن داود عليه السلام، سخر الله له الريح والجن وعلمه منطق الطير.'),
-  ('إلياس عليه السلام', 'نبي كريم دعا قومه إلى عبادة الله وحده وترك عبادة بعل.'),
-  ('اليسع عليه السلام', 'نبي صالح من بني إسرائيل خَلَفَ إلياس في الدعوة إلى الله.'),
-  ('يونس عليه السلام', 'ذو النون، أُرسل إلى أهل نينوى والتقمه الحوت فسبّح الله فنجاه.'),
-  ('زكريا عليه السلام', 'كافل مريم عليها السلام، رزقه الله يحيى على كِبرٍ استجابة لدعائه.'),
-  ('يحيى عليه السلام', 'آتاه الله الحكم صبياً وكان سيداً وحصوراً ونبياً من الصالحين.'),
-  ('عيسى عليه السلام', 'كلمة الله وروح منه، ابن مريم البتول، أُيد بالمعجزات وأنزل الله عليه الإنجيل.'),
-  ('محمد ﷺ', 'خاتم الأنبياء والمرسلين، أُرسل رحمة للعالمين وأنزل الله عليه القرآن الكريم.'),
-];
 
 const List<(String, String)> _namesOfAllah = [
   ('الله', 'الاسم الأعظم الدال على الإله المعبود بحق.'),
