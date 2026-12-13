@@ -92,9 +92,9 @@ class _MainShellState extends State<MainShell> {
   }
 
   Future<void> _checkUpdatesSilently() async {
-    final info = await UpdateService.instance.checkForUpdate();
-    if (info != null && mounted) {
-      UpdateService.instance.showUpdateDialog(context, info);
+    final result = await UpdateService.instance.checkForUpdate();
+    if (result.hasUpdate && result.info != null && mounted) {
+      UpdateService.instance.showUpdateDialog(context, result.info!);
     }
   }
 
@@ -318,19 +318,15 @@ class MoreHubScreen extends StatelessWidget {
                             duration: Duration(seconds: 2),
                           ),
                         );
-                        final info =
+                        final result =
                             await UpdateService.instance.checkForUpdate();
                         if (!context.mounted) return;
-                        if (info != null) {
+                        if (result.hasUpdate && result.info != null) {
                           UpdateService.instance
-                              .showUpdateDialog(context, info);
+                              .showUpdateDialog(context, result.info!);
                         } else {
                           messenger.showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'أنت تستخدم أحدث إصدار متاح، أو لم يُنشر إصدار جديد على صفحة Releases بعد.',
-                              ),
-                            ),
+                            SnackBar(content: Text(result.message)),
                           );
                         }
                       },
