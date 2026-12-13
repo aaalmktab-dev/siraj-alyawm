@@ -4,6 +4,7 @@ import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_compass/flutter_compass.dart';
 import 'package:geolocator/geolocator.dart';
+import '../../core/data/egypt_locations.dart';
 import '../../core/theme/app_theme.dart';
 
 class QiblaScreen extends StatefulWidget {
@@ -24,7 +25,48 @@ class _QiblaScreenState extends State<QiblaScreen> {
   void initState() {
     super.initState();
     _qiblaDirection = Qibla(Coordinates(_latitude, _longitude)).direction;
-    _resolveLocation();
+    _initLocation();
+  }
+
+  /// يقرأ المدينة المحفوظة إن وُجدت، وإلا يستخدم GPS (الوضع الافتراضي).
+  Future<void> _initLocation() async {
+    final saved = await LocationStore.load();
+    if (!mounted) return;
+    if (saved != null) {
+      setState(() {
+        _latitude = saved.latitude;
+        _longitude = saved.longitude;
+        _locationLabel = saved.label;
+        _qiblaDirection = Qibla(Coordinates(_latitude, _longitude)).direction;
+        _loadingLocation = false;
+      });
+      return;
+    }
+    await _resolveLocation();
+  }
+
+  /// فتح قائمة المدن: اختيار مدينة أو العودة إلى GPS.
+  Future<void> _openCityPicker() async {
+    final choice = await showEgyptCityPicker(context);
+    if (choice == null || !mounted) return;
+    if (choice.useGps) {
+      await LocationStore.useGps();
+      if (!mounted) return;
+      setState(() => _loadingLocation = true);
+      await _resolveLocation();
+      return;
+    }
+    final city = choice.city;
+    if (city == null) return;
+    await LocationStore.saveCity(city);
+    if (!mounted) return;
+    setState(() {
+      _latitude = city.latitude;
+      _longitude = city.longitude;
+      _locationLabel = LocationStore.labelFor(city);
+      _qiblaDirection = Qibla(Coordinates(_latitude, _longitude)).direction;
+      _loadingLocation = false;
+    });
   }
 
   Future<void> _resolveLocation() async {
@@ -50,6 +92,7 @@ class _QiblaScreenState extends State<QiblaScreen> {
           timeLimit: Duration(seconds: 10),
         ),
       );
+      await LocationStore.useGps();
       if (mounted) {
         setState(() {
           _latitude = pos.latitude;
@@ -71,7 +114,12 @@ class _QiblaScreenState extends State<QiblaScreen> {
         title: const Text('بوصلة القبلة'),
         actions: [
           IconButton(
-            tooltip: 'تحديث الموقع',
+            tooltip: 'اختيار المدينة',
+            onPressed: _openCityPicker,
+            icon: const Icon(Icons.location_city_rounded),
+          ),
+          IconButton(
+            tooltip: 'تحديد موقعي الحالي (GPS)',
             onPressed: () {
               setState(() => _loadingLocation = true);
               _resolveLocation();
