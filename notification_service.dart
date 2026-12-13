@@ -66,16 +66,20 @@ class NotificationService {
     _initialized = true;
   }
 
-  Future<void> requestPermissions() async {
+  /// يطلب إذن التنبيهات ويُرجع هل التنبيهات مسموح بها فعلاً على الجهاز.
+  Future<bool> requestPermissions() async {
     await init();
     final androidImpl = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
-    if (androidImpl == null) return;
+    if (androidImpl == null) return true;
     await androidImpl.requestNotificationsPermission();
+    final allowed = await androidImpl.areNotificationsEnabled() ?? true;
+    if (!allowed) return false;
     final canExact = await androidImpl.canScheduleExactNotifications();
     if (canExact == false) {
       await androidImpl.requestExactAlarmsPermission();
     }
+    return true;
   }
 
   Future<void> showTestNotification() async {
@@ -169,19 +173,22 @@ class NotificationService {
     }
   }
 
-  Future<void> schedulePrayerNotifications(
+  /// يُرجع false إذا طُلبت التنبيهات لكن الإذن لم يُمنح، فلا يُحفظ المفتاح مُفعّلاً.
+  Future<bool> schedulePrayerNotifications(
     PrayerTimes prayerTimes,
     bool enabled,
   ) async {
     await init();
     final prefs = await SharedPreferences.getInstance();
+    if (enabled && !await requestPermissions()) {
+      await prefs.setBool('notif_prayers_enabled', false);
+      return false;
+    }
     await prefs.setBool('notif_prayers_enabled', enabled);
 
     await _cancelRange(_prayerIdBase, _daysAhead * 10);
     await _cancelLegacy();
-    if (!enabled) return;
-
-    await requestPermissions();
+    if (!enabled) return true;
 
     const details = NotificationDetails(
       android: AndroidNotificationDetails(
@@ -221,18 +228,22 @@ class NotificationService {
         );
       }
     }
+    return true;
   }
 
-  Future<void> scheduleAdhkarReminders(bool enabled) async {
+  /// يُرجع false إذا طُلبت التذكيرات لكن الإذن لم يُمنح.
+  Future<bool> scheduleAdhkarReminders(bool enabled) async {
     await init();
     final prefs = await SharedPreferences.getInstance();
+    if (enabled && !await requestPermissions()) {
+      await prefs.setBool('notif_adhkar_enabled', false);
+      return false;
+    }
     await prefs.setBool('notif_adhkar_enabled', enabled);
 
     await _cancelRange(_adhkarIdBase, _daysAhead * 2);
     await _cancelLegacy();
-    if (!enabled) return;
-
-    await requestPermissions();
+    if (!enabled) return true;
 
     const details = NotificationDetails(
       android: AndroidNotificationDetails(
@@ -265,5 +276,6 @@ class NotificationService {
         );
       }
     }
+    return true;
   }
 }
