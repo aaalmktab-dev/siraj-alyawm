@@ -86,11 +86,14 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen>
       _adhkarNotifsEnabled = prefs.getBool('notif_adhkar_enabled') ?? false;
     });
     if (_prayerNotifsEnabled) {
-      NotificationService.instance
+      final granted = await NotificationService.instance
           .schedulePrayerNotifications(_prayerTimes, true);
+      if (!granted && mounted) setState(() => _prayerNotifsEnabled = false);
     }
     if (_adhkarNotifsEnabled) {
-      NotificationService.instance.scheduleAdhkarReminders(true);
+      final granted =
+          await NotificationService.instance.scheduleAdhkarReminders(true);
+      if (!granted && mounted) setState(() => _adhkarNotifsEnabled = false);
     }
   }
 
@@ -103,7 +106,10 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen>
     _updateCountdown();
     if (_prayerNotifsEnabled) {
       NotificationService.instance
-          .schedulePrayerNotifications(_prayerTimes, true);
+          .schedulePrayerNotifications(_prayerTimes, true)
+          .then((granted) {
+        if (!granted && mounted) setState(() => _prayerNotifsEnabled = false);
+      });
     }
   }
 
@@ -268,10 +274,22 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen>
                     value: _prayerNotifsEnabled,
                     activeColor: AppColors.emerald,
                     onChanged: (val) async {
-                      setState(() => _prayerNotifsEnabled = val);
-                      setSheetState(() {});
-                      await NotificationService.instance
-                          .schedulePrayerNotifications(_prayerTimes, val);
+                      if (!val) {
+                        setState(() => _prayerNotifsEnabled = false);
+                        setSheetState(() {});
+                        await NotificationService.instance
+                            .schedulePrayerNotifications(_prayerTimes, false);
+                        return;
+                      }
+                      // نطلب الإذن أولاً، ولا يُحفظ المفتاح مُفعّلاً إلا إذا مُنح
+                      final granted = await NotificationService.instance
+                          .schedulePrayerNotifications(_prayerTimes, true);
+                      if (!mounted) return;
+                      setState(() => _prayerNotifsEnabled = granted);
+                      if (ctx.mounted) {
+                        setSheetState(() {});
+                        if (!granted) _showNotificationsBlockedDialog();
+                      }
                     },
                   ),
                   SwitchListTile(
@@ -280,10 +298,22 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen>
                     value: _adhkarNotifsEnabled,
                     activeColor: AppColors.emerald,
                     onChanged: (val) async {
-                      setState(() => _adhkarNotifsEnabled = val);
-                      setSheetState(() {});
-                      await NotificationService.instance
-                          .scheduleAdhkarReminders(val);
+                      if (!val) {
+                        setState(() => _adhkarNotifsEnabled = false);
+                        setSheetState(() {});
+                        await NotificationService.instance
+                            .scheduleAdhkarReminders(false);
+                        return;
+                      }
+                      // نطلب الإذن أولاً، ولا يُحفظ المفتاح مُفعّلاً إلا إذا مُنح
+                      final granted = await NotificationService.instance
+                          .scheduleAdhkarReminders(true);
+                      if (!mounted) return;
+                      setState(() => _adhkarNotifsEnabled = granted);
+                      if (ctx.mounted) {
+                        setSheetState(() {});
+                        if (!granted) _showNotificationsBlockedDialog();
+                      }
                     },
                   ),
                   const SizedBox(height: 10),
@@ -338,6 +368,33 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen>
           },
         );
       },
+    );
+  }
+
+  /// رسالة قصيرة عند رفض إذن التنبيهات، مع طريق سريع لإعدادات التطبيق.
+  Future<void> _showNotificationsBlockedDialog() async {
+    await showDialog<void>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        title: const Text('التنبيهات متوقفة'),
+        content: const Text(
+          'التنبيهات مش مسموح بها للتطبيق. من إعدادات الهاتف فعّل التنبيهات لسِراج اليوم، وبعدين شغّل المفتاح تاني.',
+          style: TextStyle(height: 1.6),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dctx),
+            child: const Text('تمام'),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(dctx);
+              await Geolocator.openAppSettings();
+            },
+            child: const Text('فتح الإعدادات'),
+          ),
+        ],
+      ),
     );
   }
 
