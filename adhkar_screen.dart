@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme/app_theme.dart';
 
 class AdhkarScreen extends StatefulWidget {
@@ -19,6 +20,11 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
 
   int _tasbihCount = 0;
   String _selectedTasbih = 'سبحان الله';
+
+  // مفاتيح حفظ العدّادات حتى لا تُصفَّر عند إغلاق الشاشة أو التطبيق
+  static const String _keyRemaining = 'adhkar_remaining_v1';
+  static const String _keyTasbihCount = 'tasbih_count_v1';
+  static const String _keyTasbihSelected = 'tasbih_selected_v1';
   final List<String> _tasbihOptions = const [
     'سبحان الله',
     'الحمد لله',
@@ -35,6 +41,7 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
   }
 
   Future<void> _loadAdhkar() async {
+    final prefs = await SharedPreferences.getInstance();
     try {
       final raw = await rootBundle.loadString('assets/data/adhkar_and_duas.json');
       final decoded = json.decode(raw) as Map<String, dynamic>;
@@ -50,11 +57,28 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
         }).toList();
         parsed[entry.key] = list;
       }
+      // استرجاع ما تبقّى من كل ذكر كما تركه المستخدم آخر مرة
+      final saved = _decodeRemaining(prefs.getString(_keyRemaining));
+      for (final entry in parsed.entries) {
+        final savedList = saved[entry.key];
+        if (savedList == null) continue;
+        for (var i = 0; i < entry.value.length && i < savedList.length; i++) {
+          final item = entry.value[i];
+          final value = savedList[i];
+          item.remaining =
+              value < 0 ? 0 : (value > item.total ? item.total : value);
+        }
+      }
       if (mounted) {
         setState(() {
           _categories = parsed;
           if (parsed.isNotEmpty && !parsed.containsKey(_selectedCategory)) {
             _selectedCategory = parsed.keys.first;
+          }
+          _tasbihCount = prefs.getInt(_keyTasbihCount) ?? 0;
+          final tasbih = prefs.getString(_keyTasbihSelected);
+          if (tasbih != null && _tasbihOptions.contains(tasbih)) {
+            _selectedTasbih = tasbih;
           }
           _loading = false;
         });
@@ -62,6 +86,44 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
     } catch (_) {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Map<String, List<int>> _decodeRemaining(String? raw) {
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = json.decode(raw);
+      final result = <String, List<int>>{};
+      if (decoded is Map) {
+        decoded.forEach((key, value) {
+          if (value is List) {
+            result[key.toString()] =
+                value.map((e) => e is num ? e.toInt() : 0).toList();
+          }
+        });
+      }
+      return result;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> _saveRemaining() async {
+    final prefs = await SharedPreferences.getInstance();
+    final data = <String, List<int>>{
+      for (final entry in _categories.entries)
+        entry.key: entry.value.map((e) => e.remaining).toList(),
+    };
+    await prefs.setString(_keyRemaining, json.encode(data));
+  }
+
+  Future<void> _saveTasbihCount() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_keyTasbihCount, _tasbihCount);
+  }
+
+  Future<void> _saveTasbihSelected(String value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyTasbihSelected, value);
   }
 
   @override
@@ -138,6 +200,7 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                                 onTap: () {
                                   if (item.remaining > 0) {
                                     setState(() => item.remaining--);
+                                    _saveRemaining();
                                   }
                                 },
                                 child: Padding(
@@ -233,13 +296,17 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                         ),
                         onSelected: (_) {
                           setState(() => _selectedTasbih = option);
+                          _saveTasbihSelected(option);
                         },
                       );
                     }).toList(),
                   ),
                   const SizedBox(height: 36),
                   GestureDetector(
-                    onTap: () => setState(() => _tasbihCount++),
+                    onTap: () {
+                      setState(() => _tasbihCount++);
+                      _saveTasbihCount();
+                    },
                     child: Container(
                       width: 200,
                       height: 200,
@@ -281,7 +348,10 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                   ),
                   const SizedBox(height: 24),
                   TextButton.icon(
-                    onPressed: () => setState(() => _tasbihCount = 0),
+                    onPressed: () {
+                      setState(() => _tasbihCount = 0);
+                      _saveTasbihCount();
+                    },
                     icon: const Icon(Icons.refresh_rounded),
                     label: const Text('تصفير العداد'),
                   ),
@@ -298,11 +368,13 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
 class _DhikrItem {
   final String title;
   final String text;
+  final int total;
   int remaining;
 
   _DhikrItem({
     required this.title,
     required this.text,
     required int target,
-  }) : remaining = target;
+  })  : total = target,
+        remaining = target;
 }
