@@ -54,6 +54,12 @@ class _NamesOfAllahTab extends StatefulWidget {
 class _NamesOfAllahTabState extends State<_NamesOfAllahTab> {
   String _query = '';
 
+  // رقم كل اسم حسب موضعه في القائمة الكاملة (١..٩٩)، فلا يتغيّر بترتيب البحث.
+  // «الله» ليست في الخريطة، فلا يظهر على بطاقتها رقم.
+  static final Map<String, int> _nameNumbers = {
+    for (var i = 1; i < _namesOfAllah.length; i++) _namesOfAllah[i].$1: i,
+  };
+
   @override
   Widget build(BuildContext context) {
     final filtered = _namesOfAllah.where((item) {
@@ -84,20 +90,24 @@ class _NamesOfAllahTabState extends State<_NamesOfAllahTab> {
             itemCount: filtered.length,
             itemBuilder: (context, index) {
               final item = filtered[index];
+              final number = _nameNumbers[item.$1];
               return Card(
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: AppColors.emerald.withOpacity(0.14),
-                    child: Text(
-                      '${index + 1}',
-                      style: const TextStyle(
-                        color: AppColors.emerald,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
+                  leading: number == null
+                      ? null
+                      : CircleAvatar(
+                          backgroundColor:
+                              AppColors.emerald.withOpacity(0.14),
+                          child: Text(
+                            '$number',
+                            style: const TextStyle(
+                              color: AppColors.emerald,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
                   title: Text(
                     item.$1,
                     style: const TextStyle(
