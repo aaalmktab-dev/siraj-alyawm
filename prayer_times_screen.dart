@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:hijri/hijri_calendar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/data/egypt_locations.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../qibla/qibla_screen.dart';
@@ -17,11 +18,13 @@ class PrayerTimesScreen extends StatefulWidget {
 }
 
 class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
-  // Default fallback coordinates: Cairo, Egypt
+  // احتياطي: القاهرة، يُستخدم فقط عند تعذّر الوصول إلى GPS.
   double _latitude = 30.0444;
   double _longitude = 31.2357;
   String _locationLabel = 'القاهرة، مصر (افتراضي)';
   bool _loadingLocation = true;
+  // هل نستخدم مدينة اختارها المستخدم من القائمة؟
+  bool _usingSavedCity = false;
   bool _prayerNotifsEnabled = false;
   bool _adhkarNotifsEnabled = false;
 
@@ -36,7 +39,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     HijriCalendar.setLocal('ar');
     _calculatePrayerTimes();
     _loadNotificationPrefs();
-    _resolveLocation();
+    _initLocation();
     _countdownTimer = Timer.periodic(
       const Duration(seconds: 1),
       (_) => _updateCountdown(),
@@ -104,13 +107,61 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     }
   }
 
+  /// يقرأ المدينة المحفوظة إن وُجدت، وإلا يستخدم GPS (الوضع الافتراضي).
+  Future<void> _initLocation() async {
+    final saved = await LocationStore.load();
+    if (!mounted) return;
+    if (saved != null) {
+      setState(() {
+        _latitude = saved.latitude;
+        _longitude = saved.longitude;
+        _locationLabel = saved.label;
+        _usingSavedCity = true;
+        _loadingLocation = false;
+        _calculatePrayerTimes();
+      });
+      return;
+    }
+    await _resolveLocation();
+  }
+
+  /// فتح قائمة المدن: اختيار مدينة أو العودة إلى GPS.
+  Future<void> _openCityPicker() async {
+    final choice = await showEgyptCityPicker(context);
+    if (choice == null || !mounted) return;
+    if (choice.useGps) {
+      await LocationStore.useGps();
+      if (!mounted) return;
+      setState(() {
+        _usingSavedCity = false;
+        _loadingLocation = true;
+      });
+      await _resolveLocation();
+      return;
+    }
+    final city = choice.city;
+    if (city == null) return;
+    await LocationStore.saveCity(city);
+    if (!mounted) return;
+    setState(() {
+      _latitude = city.latitude;
+      _longitude = city.longitude;
+      _locationLabel = LocationStore.labelFor(city);
+      _usingSavedCity = true;
+      _loadingLocation = false;
+      _calculatePrayerTimes();
+    });
+  }
+
   Future<void> _resolveLocation() async {
     try {
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
         if (mounted) {
           setState(() {
-            _locationLabel = 'القاهرة (خدمة الموقع متوقفة)';
+            if (!_usingSavedCity) {
+              _locationLabel = 'القاهرة (خدمة الموقع متوقفة)';
+            }
             _loadingLocation = false;
           });
         }
@@ -126,7 +177,9 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
           permission == LocationPermission.deniedForever) {
         if (mounted) {
           setState(() {
-            _locationLabel = 'القاهرة (بدون إذن الموقع)';
+            if (!_usingSavedCity) {
+              _locationLabel = 'القاهرة (بدون إذن الموقع)';
+            }
             _loadingLocation = false;
           });
         }
@@ -140,11 +193,13 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
         ),
       );
 
+      await LocationStore.useGps();
       if (mounted) {
         setState(() {
           _latitude = pos.latitude;
           _longitude = pos.longitude;
           _locationLabel = 'موقعك الحالي (GPS)';
+          _usingSavedCity = false;
           _loadingLocation = false;
           _calculatePrayerTimes();
         });
@@ -329,7 +384,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
             ),
           ),
           IconButton(
-            tooltip: 'تحديث الموقع',
+            tooltip: 'تحديد موقعي الحالي (GPS)',
             onPressed: () {
               setState(() => _loadingLocation = true);
               _resolveLocation();
@@ -375,6 +430,22 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
                           color: AppColors.cream,
                           fontSize: 14,
                         ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    TextButton.icon(
+                      onPressed: _openCityPicker,
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.gold,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: const Size(0, 32),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: const Icon(Icons.edit_location_alt_outlined,
+                          size: 16),
+                      label: const Text(
+                        'تغيير المدينة',
+                        style: TextStyle(fontSize: 12),
                       ),
                     ),
                   ],
