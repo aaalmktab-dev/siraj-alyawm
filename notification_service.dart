@@ -12,6 +12,14 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
   bool _initialized = false;
 
+  // نجدول أسبوعين قادمين بالوقت المحلي، وتُعاد الجدولة كل مرة يُفتح التطبيق.
+  static const int _daysAhead = 14;
+  static const int _prayerIdBase = 1100; // 1100 + (يوم × 10) + ترتيب الصلاة
+  static const int _adhkarIdBase = 2100; // 2100 + (يوم × 2) + الترتيب
+
+  // معرّفات النسخ القديمة (كانت على UTC) تُلغى بعد التحديث.
+  static const List<int> _legacyIds = [101, 102, 103, 104, 105, 201, 202];
+
   Future<void> init() async {
     if (_initialized) return;
     tz_data.initializeTimeZones();
@@ -103,25 +111,40 @@ class NotificationService {
       ),
     );
     final target = DateTime.now().add(const Duration(seconds: 5));
-    final tzTime = tz.TZDateTime.from(target, tz.UTC);
     await _safeZonedSchedule(
       id: 998,
       title: 'اختبار التنبيه المجدول',
       body: 'التنبيهات المجدولة تعمل بنجاح في الخلفية — سِراج اليوم',
-      tzTime: tzTime,
+      target: target,
       details: details,
-      repeatDaily: false,
     );
   }
 
+  Future<void> _cancelRange(int base, int count) async {
+    for (var id = base; id < base + count; id++) {
+      await _plugin.cancel(id);
+    }
+  }
+
+  Future<void> _cancelLegacy() async {
+    for (final id in _legacyIds) {
+      await _plugin.cancel(id);
+    }
+  }
+
+  /// يُجدول تنبيهاً في وقت محلي محدد.
+  ///
+  /// التحويل إلى UTC يتم من الوقت المحلي نفسه، أي بفارق التوقيت الصحيح لذلك
+  /// اليوم، لذلك لا يتأثر موعد التنبيه بتغيير التوقيت الصيفي. الجدولة يومية
+  /// صريحة (لا تكرار بـ matchDateTimeComponents) لضمان بقاء الوقت المحلي ثابتاً.
   Future<void> _safeZonedSchedule({
     required int id,
     required String title,
     required String body,
-    required tz.TZDateTime tzTime,
+    required DateTime target,
     required NotificationDetails details,
-    bool repeatDaily = true,
   }) async {
+    final tzTime = tz.TZDateTime.from(target.toUtc(), tz.UTC);
     final modes = [
       AndroidScheduleMode.alarmClock,
       AndroidScheduleMode.exactAllowWhileIdle,
@@ -138,8 +161,6 @@ class NotificationService {
           androidScheduleMode: mode,
           uiLocalNotificationDateInterpretation:
               UILocalNotificationDateInterpretation.absoluteTime,
-          matchDateTimeComponents:
-              repeatDaily ? DateTimeComponents.time : null,
         );
         return;
       } catch (_) {
@@ -156,20 +177,11 @@ class NotificationService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('notif_prayers_enabled', enabled);
 
-    for (int id = 101; id <= 105; id++) {
-      await _plugin.cancel(id);
-    }
+    await _cancelRange(_prayerIdBase, _daysAhead * 10);
+    await _cancelLegacy();
     if (!enabled) return;
 
     await requestPermissions();
-
-    final entries = [
-      (101, 'صلاة الفجر', prayerTimes.fajr),
-      (102, 'صلاة الظهر', prayerTimes.dhuhr),
-      (103, 'صلاة العصر', prayerTimes.asr),
-      (104, 'صلاة المغرب', prayerTimes.maghrib),
-      (105, 'صلاة العشاء', prayerTimes.isha),
-    ];
 
     const details = NotificationDetails(
       android: AndroidNotificationDetails(
@@ -182,19 +194,32 @@ class NotificationService {
     );
 
     final now = DateTime.now();
-    for (final entry in entries) {
-      var target = entry.$3;
-      if (!target.isAfter(now)) {
-        target = target.add(const Duration(days: 1));
+    final today = DateTime(now.year, now.month, now.day);
+    final coordinates = prayerTimes.coordinates;
+    final params = prayerTimes.calculationParameters;
+
+    for (var day = 0; day < _daysAhead; day++) {
+      final base = today.add(Duration(days: day));
+      final dayTimes = day == 0
+          ? prayerTimes
+          : PrayerTimes(coordinates, DateComponents.from(base), params);
+      final entries = [
+        (0, 'صلاة الفجر', dayTimes.fajr),
+        (1, 'صلاة الظهر', dayTimes.dhuhr),
+        (2, 'صلاة العصر', dayTimes.asr),
+        (3, 'صلاة المغرب', dayTimes.maghrib),
+        (4, 'صلاة العشاء', dayTimes.isha),
+      ];
+      for (final entry in entries) {
+        if (!entry.$3.isAfter(now)) continue;
+        await _safeZonedSchedule(
+          id: _prayerIdBase + day * 10 + entry.$1,
+          title: 'حان وقت ${entry.$2}',
+          body: 'حيّ على الصلاة — سِراج اليوم',
+          target: entry.$3,
+          details: details,
+        );
       }
-      final tzTime = tz.TZDateTime.from(target, tz.UTC);
-      await _safeZonedSchedule(
-        id: entry.$1,
-        title: 'حان وقت ${entry.$2}',
-        body: 'حيّ على الصلاة — سِراج اليوم',
-        tzTime: tzTime,
-        details: details,
-      );
     }
   }
 
@@ -203,8 +228,8 @@ class NotificationService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('notif_adhkar_enabled', enabled);
 
-    await _plugin.cancel(201);
-    await _plugin.cancel(202);
+    await _cancelRange(_adhkarIdBase, _daysAhead * 2);
+    await _cancelLegacy();
     if (!enabled) return;
 
     await requestPermissions();
@@ -219,44 +244,26 @@ class NotificationService {
       ),
     );
 
-    await _scheduleDailyAt(
-      id: 201,
-      hour: 6,
-      minute: 30,
-      title: 'أذكار الصباح',
-      body: 'ابدأ يومك بذكر الله وحصّن نفسك بأذكار الصباح',
-      details: details,
-    );
-    await _scheduleDailyAt(
-      id: 202,
-      hour: 17,
-      minute: 30,
-      title: 'أذكار المساء',
-      body: 'موعد أذكار المساء — ألا بذكر الله تطمئن القلوب',
-      details: details,
-    );
-  }
-
-  Future<void> _scheduleDailyAt({
-    required int id,
-    required int hour,
-    required int minute,
-    required String title,
-    required String body,
-    required NotificationDetails details,
-  }) async {
     final now = DateTime.now();
-    var target = DateTime(now.year, now.month, now.day, hour, minute);
-    if (!target.isAfter(now)) {
-      target = target.add(const Duration(days: 1));
+    final today = DateTime(now.year, now.month, now.day);
+    for (var day = 0; day < _daysAhead; day++) {
+      final base = today.add(Duration(days: day));
+      final slots = [
+        (0, 6, 30, 'أذكار الصباح', 'ابدأ يومك بذكر الله وحصّن نفسك بأذكار الصباح'),
+        (1, 17, 30, 'أذكار المساء', 'موعد أذكار المساء — ألا بذكر الله تطمئن القلوب'),
+      ];
+      for (final slot in slots) {
+        final target =
+            DateTime(base.year, base.month, base.day, slot.$2, slot.$3);
+        if (!target.isAfter(now)) continue;
+        await _safeZonedSchedule(
+          id: _adhkarIdBase + day * 2 + slot.$1,
+          title: slot.$4,
+          body: slot.$5,
+          target: target,
+          details: details,
+        );
+      }
     }
-    final tzTime = tz.TZDateTime.from(target, tz.UTC);
-    await _safeZonedSchedule(
-      id: id,
-      title: title,
-      body: body,
-      tzTime: tzTime,
-      details: details,
-    );
   }
 }
