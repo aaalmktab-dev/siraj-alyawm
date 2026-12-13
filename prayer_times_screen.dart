@@ -17,7 +17,8 @@ class PrayerTimesScreen extends StatefulWidget {
   State<PrayerTimesScreen> createState() => _PrayerTimesScreenState();
 }
 
-class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
+class _PrayerTimesScreenState extends State<PrayerTimesScreen>
+    with WidgetsBindingObserver {
   // احتياطي: القاهرة، يُستخدم فقط عند تعذّر الوصول إلى GPS.
   double _latitude = 30.0444;
   double _longitude = 31.2357;
@@ -29,6 +30,9 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
   bool _adhkarNotifsEnabled = false;
 
   late PrayerTimes _prayerTimes;
+  // اليوم المحلي الذي حُسبت له المواقيت الحالية. إذا تغيّر (تطبيق تُرك مفتوحاً
+  // حتى منتصف الليل) تُعاد الحسابات حتى لا تبقى مواقيت الأمس معروضة.
+  DateTime _timesDate = DateTime.now();
   Timer? _countdownTimer;
   Duration _remaining = Duration.zero;
   Prayer _nextPrayer = Prayer.fajr;
@@ -36,20 +40,42 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     HijriCalendar.setLocal('ar');
     _calculatePrayerTimes();
     _loadNotificationPrefs();
     _initLocation();
     _countdownTimer = Timer.periodic(
       const Duration(seconds: 1),
-      (_) => _updateCountdown(),
+      (_) {
+        if (_refreshForNewDay()) return;
+        _updateCountdown();
+      },
     );
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _countdownTimer?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // العودة إلى التطبيق بعد منتصف الليل: أعِد الحساب ثم حدّث العدّاد فوراً.
+    if (state != AppLifecycleState.resumed) return;
+    if (_refreshForNewDay()) return;
+    _updateCountdown();
+  }
+
+  /// يعيد حساب المواقيت إذا تغيّر اليوم المحلي، ويُرجع true إذا جرى إعادة الحساب.
+  bool _refreshForNewDay() {
+    if (!mounted) return false;
+    if (DateUtils.isSameDay(DateTime.now(), _timesDate)) return false;
+    _calculatePrayerTimes();
+    setState(() {});
+    return true;
   }
 
   Future<void> _loadNotificationPrefs() async {
@@ -69,6 +95,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
   }
 
   void _calculatePrayerTimes() {
+    _timesDate = DateTime.now();
     final coordinates = Coordinates(_latitude, _longitude);
     final params = CalculationMethod.egyptian.getParameters();
     params.madhab = Madhab.shafi;
@@ -349,6 +376,10 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // فحص تغيّر اليوم عند إعادة بناء الشاشة (مثل التنقل بين التبويبات)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _refreshForNewDay();
+    });
     final hijri = HijriCalendar.now();
     final hijriText = '${hijri.hDay} ${hijri.longMonthName} ${hijri.hYear} هـ';
 
