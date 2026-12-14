@@ -271,9 +271,16 @@ jobs:
 
       - name: Verify Release Signing (Not Debug)
         run: |
-          CERT_INFO=$(keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk || true)
-          echo "$CERT_INFO"
-          if echo "$CERT_INFO" | grep -qi "Android Debug"; then
+          set -e
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+          echo "using $APKSIGNER"
+          if [ -z "$APKSIGNER" ]; then
+            echo "ERROR: apksigner not found, cannot verify signing."
+            exit 1
+          fi
+          "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/certs.txt
+          if grep -qi "Android Debug" /tmp/certs.txt; then
             echo "ERROR: APK is signed with Android Debug key instead of release keystore!"
             exit 1
           fi
