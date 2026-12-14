@@ -18,6 +18,10 @@ class NotificationService {
   static const int _prayerIdBase = 1100; // 1100 + (يوم × 10) + ترتيب الصلاة
   static const int _adhkarIdBase = 2100; // 2100 + (يوم × 2) + الترتيب
 
+  // المدة التي تظل فيها الشاشة تعرض «أذكار بعد الصلاة» بعد كل صلاة، ويُبنى
+  // عليها أيضاً موعد تذكير المساء. مكان واحد لتغييرها.
+  static const Duration postPrayerAdhkarDelay = Duration(minutes: 45);
+
   // معرّفات النسخ القديمة (كانت على UTC) تُلغى بعد التحديث.
   static const List<int> _legacyIds = [101, 102, 103, 104, 105, 201, 202];
 
@@ -233,8 +237,8 @@ class NotificationService {
   }
 
   /// يُرجع false إذا طُلبت التذكيرات لكن الإذن لم يُمنح.
-  /// تتبع التذكيرات الفجر والمغرب لمدينة المستخدم، وترجع إلى 6:30 و17:30
-  /// إذا تعذّر حساب المواقيت.
+  /// تتبع التذكيرات الفجر، والعصر + postPrayerAdhkarDelay، لمدينة المستخدم،
+  /// وترجع إلى 6:30 و16:30 إذا تعذّر حساب المواقيت.
   Future<bool> scheduleAdhkarReminders(
     bool enabled, {
     PrayerTimes? prayerTimes,
@@ -282,8 +286,9 @@ class NotificationService {
       }
       final morningTarget =
           dayTimes?.fajr ?? DateTime(base.year, base.month, base.day, 6, 30);
-      final eveningTarget =
-          dayTimes?.maghrib ?? DateTime(base.year, base.month, base.day, 17, 30);
+      final eveningTarget = dayTimes != null
+          ? dayTimes.asr.add(postPrayerAdhkarDelay)
+          : DateTime(base.year, base.month, base.day, 16, 30);
       final slots = [
         (
           0,
