@@ -275,6 +275,7 @@ class MoreHubScreen extends StatelessWidget {
                             children: [
                               const Text(
                                 'انضم لقناة التطبيق على واتساب',
+                                textAlign: TextAlign.right,
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
                                   fontSize: 14.5,
@@ -282,7 +283,8 @@ class MoreHubScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 4),
                               const Text(
-                                'كل جديد عن سِراج اليوم وأحدث الفيديوهات أول ما تنزل',
+                                'كل جديد عن سِراج اليوم وأحدث الفيديوهات',
+                                textAlign: TextAlign.right,
                                 style: TextStyle(fontSize: 12.5, height: 1.5),
                               ),
                             ],
