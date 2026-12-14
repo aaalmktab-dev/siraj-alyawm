@@ -22,21 +22,24 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set +e
           LOG=/tmp/release.log
-          {
-            echo "start $(date -u)"
-            gh run download 49334794325 -n siraj-alyawm-apk -D out
-            cp out/app-release.apk siraj-alyawm.apk
-            ls -l siraj-alyawm.apk
-            gh release create v1.4.0 siraj-alyawm.apk --target 6a9f936613400ee67e63594e975c181cd9ea954f --title "سِراج اليوم 1.4.0" --notes "تحديث جديد لتطبيق سِراج اليوم. أضفنا زر قناة التطبيق على واتساب في تبويب «المزيد»، وأصلحنا مواقيت الصلاة وأذكار الصباح والمساء. التحميل من نفس الرابط المعتاد."
-            echo "done $(date -u)"
-          } > "$LOG" 2>&1
-          RC=$?
-          cat "$LOG"
+          exec > >(tee "$LOG") 2>&1
+          echo "start $(date -u)"
+          echo "gh version: $(gh --version | head -1)"
+          gh run download 49334794325 -n siraj-alyawm-apk -D out
+          echo "download rc=$?"
+          find out -maxdepth 2 -type f | head
+          cp out/app-release.apk siraj-alyawm.apk
+          ls -l siraj-alyawm.apk
+          gh release create v1.4.0 siraj-alyawm.apk --target 6a9f936613400ee67e63594e975c181cd9ea954f --title "سِراج اليوم 1.4.0" --notes "تحديث جديد لتطبيق سِراج اليوم. أضفنا زر قناة التطبيق على واتساب في تبويب «المزيد»، وأصلحنا مواقيت الصلاة وأذكار الصباح والمساء. التحميل من نفس الرابط المعتاد."
+          echo "release rc=$?"
+          echo "done $(date -u)"
+          sleep 1
           git config user.name ci
           git config user.email ci@users.noreply.github.com
           BLOB=$(git hash-object -w "$LOG")
           TREE=$(printf '100644 blob %s\trelease.log\n' "$BLOB" | git mktree)
           COMMIT=$(git commit-tree "$TREE" -m "release log $GITHUB_RUN_ID")
           git push -f origin "$COMMIT:refs/heads/ci-diagnostics"
-          exit $RC
+          echo "push rc=$?"
