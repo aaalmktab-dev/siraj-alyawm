@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -283,12 +284,12 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
       _error = null;
     });
 
-    final cacheKey = 'surah_cache_${widget.surahNumber}';
-    final prefs = await SharedPreferences.getInstance();
-    final cached = prefs.getString(cacheKey);
-
-    if (cached != null) {
-      final list = _decodeCached(cached);
+    // النص مضمَّن داخل التطبيق لكل السور، فلا يحتاج فتح السورة اتصالاً بالإنترنت.
+    try {
+      final raw = await rootBundle.loadString(
+        'assets/data/quran/surah_${widget.surahNumber.toString().padLeft(3, '0')}.json',
+      );
+      final list = _decodeCached(raw);
       if (list.isNotEmpty && mounted) {
         setState(() {
           _ayahs = list;
@@ -296,9 +297,11 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
         });
         return;
       }
+    } catch (_) {
+      // إن تعذّرت قراءة الملف المضمَّن نكمل إلى الاحتياط ثم الشبكة
     }
 
-    // Built-in offline fallback for short essential Surahs
+    // احتياطي داخلي لسورتين قصيرتين
     final fallback = _offlineFallback[widget.surahNumber];
     if (fallback != null && mounted) {
       setState(() {
@@ -329,11 +332,6 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
             ),
           );
         }
-
-        await prefs.setString(
-          cacheKey,
-          json.encode(result.map((e) => e.toJson()).toList()),
-        );
 
         if (mounted) {
           setState(() {

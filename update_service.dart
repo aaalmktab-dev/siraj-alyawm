@@ -63,7 +63,7 @@ class UpdateService {
 
   /// رقم إصدار التطبيق الحالي. يجب تحديثه مع `version` في pubspec.yaml
   /// عند كل إصدار جديد، وإلا ظلّ التطبيق يرى نفسه إصداراً قديماً.
-  static const String currentVersion = '1.4.1';
+  static const String currentVersion = '1.4.2';
 
   static const String _webRepo =
       'https://github.com/aaalmktab-dev/siraj-alyawm';
