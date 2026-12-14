@@ -261,14 +261,6 @@ class MoreHubScreen extends StatelessWidget {
                     padding: const EdgeInsets.all(14),
                     child: Row(
                       children: [
-                        CircleAvatar(
-                          backgroundColor: AppColors.emerald.withOpacity(0.14),
-                          child: const Icon(
-                            Icons.chat_bubble_outline_rounded,
-                            color: AppColors.emerald,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
