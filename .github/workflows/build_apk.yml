@@ -16,9 +16,10 @@ jobs:
 
       - name: Organize Flutter structure if files are in root
         run: |
-          mkdir -p lib/core/theme lib/core/services lib/features/splash lib/features/home lib/features/prayer_times lib/features/adhkar lib/features/quran lib/features/qibla lib/features/habits lib/features/library assets/icon assets/images assets/data assets/audio assets/fonts
+          mkdir -p lib/core/theme lib/core/services lib/core/data lib/features/splash lib/features/home lib/features/prayer_times lib/features/adhkar lib/features/quran lib/features/qibla lib/features/habits lib/features/library assets/icon assets/images assets/data assets/audio assets/fonts
           [ -f main.dart ] && mv main.dart lib/main.dart || true
           [ -f app_theme.dart ] && mv app_theme.dart lib/core/theme/app_theme.dart || true
+          [ -f egypt_locations.dart ] && mv egypt_locations.dart lib/core/data/egypt_locations.dart || true
           [ -f notification_service.dart ] && mv notification_service.dart lib/core/services/notification_service.dart || true
           [ -f update_service.dart ] && mv update_service.dart lib/core/services/update_service.dart || true
           [ -f splash_screen.dart ] && mv splash_screen.dart lib/features/splash/splash_screen.dart || true
@@ -223,11 +224,33 @@ jobs:
               groovy_path.write_text(g, encoding="utf-8")
           EOF
 
-      - name: Download Arabic Fonts (Cairo, Aref Ruqaa, Amiri)
+      - name: Download Arabic Fonts (Cairo regular + real bold, Aref Ruqaa, Amiri)
         run: |
           mkdir -p assets/fonts
-          curl -fsSL "https://github.com/google/fonts/raw/main/ofl/cairo/Cairo%5Bslnt%2Cwght%5D.ttf" -o assets/fonts/Cairo-Regular.ttf
-          cp assets/fonts/Cairo-Regular.ttf assets/fonts/Cairo-Bold.ttf
+          # خط Cairo على Google Fonts ملف متغيّر واحد (variable). نستخرج منه
+          # وزنين ثابتين حقيقيين (400 و 700) حتى يكون للعناوين وزن عريض فعلي،
+          # بدلاً من نسخ الملف نفسه باسم Cairo-Bold.ttf.
+          curl -fsSL "https://github.com/google/fonts/raw/main/ofl/cairo/Cairo%5Bslnt%2Cwght%5D.ttf" -o /tmp/Cairo-VF.ttf
+          python3 -m pip install --quiet --disable-pip-version-check --break-system-packages "fonttools>=4.50" || python3 -m pip install --quiet --disable-pip-version-check "fonttools>=4.50"
+          python3 - << 'EOF'
+          from fontTools.ttLib import TTFont
+          from fontTools.varLib.instancer import instantiateVariableFont
+
+          for weight, out in (
+              (400, "assets/fonts/Cairo-Regular.ttf"),
+              (700, "assets/fonts/Cairo-Bold.ttf"),
+          ):
+              font = TTFont("/tmp/Cairo-VF.ttf")
+              instance = instantiateVariableFont(
+                  font, {"wght": weight, "slnt": 0}, inplace=True
+              )
+              instance.save(out)
+              print(out, "usWeightClass =", instance["OS/2"].usWeightClass)
+          EOF
+          if cmp -s assets/fonts/Cairo-Regular.ttf assets/fonts/Cairo-Bold.ttf; then
+            echo "ERROR: Cairo-Bold.ttf is identical to Cairo-Regular.ttf"
+            exit 1
+          fi
           curl -fsSL "https://github.com/google/fonts/raw/main/ofl/arefruqaa/ArefRuqaa-Regular.ttf" -o assets/fonts/ArefRuqaa-Regular.ttf
           curl -fsSL "https://github.com/google/fonts/raw/main/ofl/arefruqaa/ArefRuqaa-Bold.ttf" -o assets/fonts/ArefRuqaa-Bold.ttf
           curl -fsSL "https://github.com/google/fonts/raw/main/ofl/amiri/Amiri-Regular.ttf" -o assets/fonts/Amiri-Regular.ttf

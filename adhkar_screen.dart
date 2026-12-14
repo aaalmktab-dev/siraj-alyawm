@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme/app_theme.dart';
 
 class AdhkarScreen extends StatefulWidget {
@@ -12,13 +13,23 @@ class AdhkarScreen extends StatefulWidget {
   State<AdhkarScreen> createState() => _AdhkarScreenState();
 }
 
-class _AdhkarScreenState extends State<AdhkarScreen> {
+class _AdhkarScreenState extends State<AdhkarScreen>
+    with WidgetsBindingObserver {
   Map<String, List<_DhikrItem>> _categories = {};
   String _selectedCategory = 'أذكار الصباح';
   bool _loading = true;
 
   int _tasbihCount = 0;
   String _selectedTasbih = 'سبحان الله';
+
+  // مفاتيح حفظ العدّادات حتى لا تُصفَّر عند إغلاق الشاشة أو التطبيق
+  static const String _keyRemaining = 'adhkar_remaining_v2';
+  static const String _keyTasbihCount = 'tasbih_count_v1';
+  static const String _keyTasbihSelected = 'tasbih_selected_v1';
+
+  // اليوم المحلي (سنة-شهر-يوم) الذي تنتمي إليه حالة الإنجاز لكل قائمة أذكار،
+  // فإذا تغيّر اليوم المحلي عُدّت القائمة جديدة وبدأت من أولها.
+  final Map<String, String> _categoryDay = {};
   final List<String> _tasbihOptions = const [
     'سبحان الله',
     'الحمد لله',
@@ -31,10 +42,54 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadAdhkar();
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // العودة إلى التطبيق بعد منتصف الليل: تُصفَّر قوائم اليوم السابق
+    if (state == AppLifecycleState.resumed) _refreshForNewDay();
+  }
+
+  String _todayKey() {
+    final now = DateTime.now();
+    final m = now.month.toString().padLeft(2, '0');
+    final d = now.day.toString().padLeft(2, '0');
+    return '${now.year}-$m-$d';
+  }
+
+  // يُصفّر كل قائمة تنتمي إلى يوم سابق، ويُرجع true إذا جرى تصفير
+  bool _resetStaleCategories() {
+    final today = _todayKey();
+    var changed = false;
+    for (final entry in _categories.entries) {
+      if (_categoryDay[entry.key] == today) continue;
+      for (final item in entry.value) {
+        item.remaining = item.total;
+      }
+      _categoryDay[entry.key] = today;
+      changed = true;
+    }
+    return changed;
+  }
+
+  void _refreshForNewDay() {
+    if (!mounted || _loading) return;
+    if (_resetStaleCategories()) {
+      setState(() {});
+      _saveRemaining();
+    }
+  }
+
   Future<void> _loadAdhkar() async {
+    final prefs = await SharedPreferences.getInstance();
     try {
       final raw = await rootBundle.loadString('assets/data/adhkar_and_duas.json');
       final decoded = json.decode(raw) as Map<String, dynamic>;
@@ -50,11 +105,32 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
         }).toList();
         parsed[entry.key] = list;
       }
+      // استرجاع ما تبقّى من كل ذكر كما تركه المستخدم آخر مرة،
+      // لكن فقط إذا كان محفوظاً من اليوم المحلي نفسه؛ وإلا تبدأ القائمة جديدة
+      final today = _todayKey();
+      final saved = _decodeRemaining(prefs.getString(_keyRemaining));
+      for (final entry in parsed.entries) {
+        _categoryDay[entry.key] = today;
+        final savedEntry = saved[entry.key];
+        if (savedEntry == null || savedEntry.date != today) continue;
+        final savedList = savedEntry.remaining;
+        for (var i = 0; i < entry.value.length && i < savedList.length; i++) {
+          final item = entry.value[i];
+          final value = savedList[i];
+          item.remaining =
+              value < 0 ? 0 : (value > item.total ? item.total : value);
+        }
+      }
       if (mounted) {
         setState(() {
           _categories = parsed;
           if (parsed.isNotEmpty && !parsed.containsKey(_selectedCategory)) {
             _selectedCategory = parsed.keys.first;
+          }
+          _tasbihCount = prefs.getInt(_keyTasbihCount) ?? 0;
+          final tasbih = prefs.getString(_keyTasbihSelected);
+          if (tasbih != null && _tasbihOptions.contains(tasbih)) {
+            _selectedTasbih = tasbih;
           }
           _loading = false;
         });
@@ -64,8 +140,60 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
     }
   }
 
+  Map<String, _SavedAdhkar> _decodeRemaining(String? raw) {
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = json.decode(raw);
+      final result = <String, _SavedAdhkar>{};
+      if (decoded is Map) {
+        decoded.forEach((key, value) {
+          if (value is Map &&
+              value['date'] is String &&
+              value['remaining'] is List) {
+            result[key.toString()] = _SavedAdhkar(
+              date: value['date'] as String,
+              remaining: (value['remaining'] as List)
+                  .map((e) => e is num ? e.toInt() : 0)
+                  .toList(),
+            );
+          }
+        });
+      }
+      return result;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> _saveRemaining() async {
+    // لا تُحفظ حالة يوم سابق موسومةً باليوم الحالي
+    _resetStaleCategories();
+    final prefs = await SharedPreferences.getInstance();
+    final today = _todayKey();
+    final data = <String, dynamic>{
+      for (final entry in _categories.entries)
+        entry.key: <String, dynamic>{
+          'date': _categoryDay[entry.key] ?? today,
+          'remaining': entry.value.map((e) => e.remaining).toList(),
+        },
+    };
+    await prefs.setString(_keyRemaining, json.encode(data));
+  }
+
+  Future<void> _saveTasbihCount() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_keyTasbihCount, _tasbihCount);
+  }
+
+  Future<void> _saveTasbihSelected(String value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyTasbihSelected, value);
+  }
+
   @override
   Widget build(BuildContext context) {
+    // فحص تغيّر اليوم عند إعادة بناء الشاشة (مثل التنقل بين التبويبات)
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refreshForNewDay());
     final currentItems = _categories[_selectedCategory] ?? [];
 
     return DefaultTabController(
@@ -136,8 +264,10 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                               child: InkWell(
                                 borderRadius: BorderRadius.circular(16),
                                 onTap: () {
+                                  if (_resetStaleCategories()) setState(() {});
                                   if (item.remaining > 0) {
                                     setState(() => item.remaining--);
+                                    _saveRemaining();
                                   }
                                 },
                                 child: Padding(
@@ -233,13 +363,17 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                         ),
                         onSelected: (_) {
                           setState(() => _selectedTasbih = option);
+                          _saveTasbihSelected(option);
                         },
                       );
                     }).toList(),
                   ),
                   const SizedBox(height: 36),
                   GestureDetector(
-                    onTap: () => setState(() => _tasbihCount++),
+                    onTap: () {
+                      setState(() => _tasbihCount++);
+                      _saveTasbihCount();
+                    },
                     child: Container(
                       width: 200,
                       height: 200,
@@ -281,7 +415,10 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                   ),
                   const SizedBox(height: 24),
                   TextButton.icon(
-                    onPressed: () => setState(() => _tasbihCount = 0),
+                    onPressed: () {
+                      setState(() => _tasbihCount = 0);
+                      _saveTasbihCount();
+                    },
                     icon: const Icon(Icons.refresh_rounded),
                     label: const Text('تصفير العداد'),
                   ),
@@ -298,11 +435,21 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
 class _DhikrItem {
   final String title;
   final String text;
+  final int total;
   int remaining;
 
   _DhikrItem({
     required this.title,
     required this.text,
     required int target,
-  }) : remaining = target;
+  })  : total = target,
+        remaining = target;
+}
+
+/// ما حُفظ لذكر واحد: عدّاداته المتبقية واليوم المحلي الذي تنتمي إليه.
+class _SavedAdhkar {
+  final String date;
+  final List<int> remaining;
+
+  _SavedAdhkar({required this.date, required this.remaining});
 }

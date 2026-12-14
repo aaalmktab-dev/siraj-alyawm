@@ -37,11 +37,23 @@ class _SplashScreenState extends State<SplashScreen> {
     try {
       final rawJson =
           await rootBundle.loadString('assets/data/welcome_duas.json');
-      final List<dynamic> decoded = json.decode(rawJson) as List<dynamic>;
-      if (decoded.isNotEmpty && mounted) {
-        final randomItem = decoded[Random().nextInt(decoded.length)];
+      final decoded = json.decode(rawJson);
+      // الملف مصفوفة من نصوص عادية، وندعم أيضاً صيغة الكائنات {text: ...}
+      // حتى لا تفشل القراءة وتظهر الأذكار الاحتياطية فقط.
+      final duas = <String>[];
+      if (decoded is List) {
+        for (final item in decoded) {
+          if (item is String && item.trim().isNotEmpty) {
+            duas.add(item.trim());
+          } else if (item is Map && item['text'] is String) {
+            final text = (item['text'] as String).trim();
+            if (text.isNotEmpty) duas.add(text);
+          }
+        }
+      }
+      if (duas.isNotEmpty && mounted) {
         setState(() {
-          _currentDua = (randomItem['text'] as String?) ?? _fallbackDuas.first;
+          _currentDua = duas[Random().nextInt(duas.length)];
         });
       }
     } catch (_) {

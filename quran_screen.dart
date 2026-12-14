@@ -15,22 +15,18 @@ class QuranScreen extends StatefulWidget {
 
 class _QuranScreenState extends State<QuranScreen> {
   String _searchQuery = '';
-  int? _bookmarkedSurah;
-  int? _bookmarkedAyah;
+  List<_Bookmark> _bookmarks = const [];
 
   @override
   void initState() {
     super.initState();
-    _loadBookmark();
+    _loadBookmarks();
   }
 
-  Future<void> _loadBookmark() async {
-    final prefs = await SharedPreferences.getInstance();
+  Future<void> _loadBookmarks() async {
+    final list = await _BookmarkStore.load();
     if (!mounted) return;
-    setState(() {
-      _bookmarkedSurah = prefs.getInt('bookmark_surah');
-      _bookmarkedAyah = prefs.getInt('bookmark_ayah');
-    });
+    setState(() => _bookmarks = list);
   }
 
   Future<void> _openSurah(int number) async {
@@ -42,7 +38,73 @@ class _QuranScreenState extends State<QuranScreen> {
         ),
       ),
     );
-    _loadBookmark();
+    _loadBookmarks();
+  }
+
+  /// قائمة كل العلامات المحفوظة مع إمكانية الحذف.
+  void _showBookmarksSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final items = _bookmarks;
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'العلامات المحفوظة',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  if (items.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text('لا توجد علامات محفوظة'),
+                    )
+                  else
+                    Flexible(
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: items.length,
+                        itemBuilder: (context, index) {
+                          final bm = items[index];
+                          return ListTile(
+                            leading: const Icon(Icons.bookmark_rounded,
+                                color: AppColors.gold),
+                            title: Text('سورة ${bm.surahName}'),
+                            subtitle: Text('الآية ${bm.ayah}'),
+                            trailing: IconButton(
+                              tooltip: 'حذف العلامة',
+                              icon: const Icon(Icons.delete_outline_rounded),
+                              onPressed: () async {
+                                final updated =
+                                    await _BookmarkStore.remove(bm);
+                                if (!mounted) return;
+                                setState(() => _bookmarks = updated);
+                                setSheetState(() {});
+                              },
+                            ),
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              _openSurah(bm.surah);
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   @override
@@ -59,7 +121,7 @@ class _QuranScreenState extends State<QuranScreen> {
       ),
       body: Column(
         children: [
-          if (_bookmarkedSurah != null)
+          if (_bookmarks.isNotEmpty)
             Container(
               margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               decoration: BoxDecoration(
@@ -67,21 +129,27 @@ class _QuranScreenState extends State<QuranScreen> {
                 borderRadius: BorderRadius.circular(14),
               ),
               child: ListTile(
-                leading: const Icon(Icons.bookmark_rounded, color: AppColors.gold),
+                leading: const Icon(Icons.bookmark_rounded,
+                    color: AppColors.gold),
                 title: Text(
-                  'متابعة القراءة: سورة ${_surahs[_bookmarkedSurah! - 1].name}',
+                  'متابعة القراءة: سورة ${_bookmarks.first.surahName}',
                   style: const TextStyle(
                     color: AppColors.cream,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 subtitle: Text(
-                  'الآية $_bookmarkedAyah',
+                  _bookmarks.length > 1
+                      ? 'الآية ${_bookmarks.first.ayah} • ${_bookmarks.length} علامات محفوظة'
+                      : 'الآية ${_bookmarks.first.ayah}',
                   style: TextStyle(color: AppColors.cream.withOpacity(0.85)),
                 ),
-                trailing: const Icon(Icons.arrow_forward_ios_rounded,
-                    color: AppColors.gold, size: 16),
-                onTap: () => _openSurah(_bookmarkedSurah!),
+                trailing: IconButton(
+                  tooltip: 'كل العلامات المحفوظة',
+                  onPressed: _showBookmarksSheet,
+                  icon: const Icon(Icons.list_rounded, color: AppColors.gold),
+                ),
+                onTap: () => _openSurah(_bookmarks.first.surah),
               ),
             ),
           Container(
@@ -178,10 +246,35 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
   bool _softGoldText = false;
   double _fontSize = 24;
 
+  static const String _keyFontSize = 'reader_font_size';
+  static const String _keyBgMode = 'reader_bg_mode';
+  static const String _keySoftGold = 'reader_soft_gold_text';
+
   @override
   void initState() {
     super.initState();
+    _loadReaderSettings();
     _loadSurah();
+  }
+
+  /// إعدادات القراءة (حجم الخط والخلفية ولون الكلمات) تُحفظ ولا تُفقد.
+  Future<void> _loadReaderSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    final size = prefs.getDouble(_keyFontSize) ?? 24.0;
+    final bg = prefs.getInt(_keyBgMode) ?? 0;
+    setState(() {
+      _fontSize = size < 18 ? 18 : (size > 34 ? 34 : size);
+      _bgModeIndex = bg < 0 ? 0 : (bg > 2 ? 2 : bg);
+      _softGoldText = prefs.getBool(_keySoftGold) ?? false;
+    });
+  }
+
+  Future<void> _saveReaderSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble(_keyFontSize, _fontSize);
+    await prefs.setInt(_keyBgMode, _bgModeIndex);
+    await prefs.setBool(_keySoftGold, _softGoldText);
   }
 
   Future<void> _loadSurah() async {
@@ -274,13 +367,20 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
   }
 
   Future<void> _saveBookmark(int ayahNumber) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('bookmark_surah', widget.surahNumber);
-    await prefs.setInt('bookmark_ayah', ayahNumber);
+    final updated = await _BookmarkStore.add(
+      _Bookmark(
+        surah: widget.surahNumber,
+        surahName: widget.surahName,
+        ayah: ayahNumber,
+      ),
+    );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('تم حفظ العلامة عند الآية $ayahNumber'),
+        content: Text(
+          'تم حفظ العلامة عند الآية $ayahNumber '
+          '(${updated.length} علامات محفوظة)',
+        ),
         backgroundColor: AppColors.emerald,
       ),
     );
@@ -367,20 +467,29 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
           IconButton(
             tooltip: 'تصغير الخط',
             onPressed: () {
-              if (_fontSize > 18) setState(() => _fontSize -= 2);
+              if (_fontSize > 18) {
+                setState(() => _fontSize -= 2);
+                _saveReaderSettings();
+              }
             },
             icon: const Icon(Icons.text_decrease_rounded),
           ),
           IconButton(
             tooltip: 'تكبير الخط',
             onPressed: () {
-              if (_fontSize < 34) setState(() => _fontSize += 2);
+              if (_fontSize < 34) {
+                setState(() => _fontSize += 2);
+                _saveReaderSettings();
+              }
             },
             icon: const Icon(Icons.text_increase_rounded),
           ),
           IconButton(
             tooltip: 'لون الكلمات الذهبي الهادئ',
-            onPressed: () => setState(() => _softGoldText = !_softGoldText),
+            onPressed: () {
+              setState(() => _softGoldText = !_softGoldText);
+              _saveReaderSettings();
+            },
             icon: Icon(
               Icons.format_color_text_rounded,
               color: _softGoldText ? AppColors.gold : null,
@@ -388,7 +497,10 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
           ),
           IconButton(
             tooltip: 'خلفية القراءة (كريمي / ذهبي هادئ / ليلي)',
-            onPressed: () => setState(() => _bgModeIndex = (_bgModeIndex + 1) % 3),
+            onPressed: () {
+              setState(() => _bgModeIndex = (_bgModeIndex + 1) % 3);
+              _saveReaderSettings();
+            },
             icon: Icon(
               _bgModeIndex == 2
                   ? Icons.dark_mode_rounded
@@ -486,6 +598,106 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
         ],
       ),
     );
+  }
+}
+
+/// علامة قراءة محفوظة (أكثر من علامة واحدة مسموح).
+class _Bookmark {
+  final int surah;
+  final String surahName;
+  final int ayah;
+
+  const _Bookmark({
+    required this.surah,
+    required this.surahName,
+    required this.ayah,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'surah': surah,
+        'name': surahName,
+        'ayah': ayah,
+      };
+
+  factory _Bookmark.fromJson(Map<String, dynamic> json) => _Bookmark(
+        surah: (json['surah'] as num?)?.toInt() ?? 1,
+        surahName: (json['name'] as String?) ?? '',
+        ayah: (json['ayah'] as num?)?.toInt() ?? 1,
+      );
+}
+
+/// تخزين العلامات المحفوظة في SharedPreferences (قائمة واحدة).
+class _BookmarkStore {
+  static const String _key = 'bookmarks_v1';
+  static const int _max = 30;
+
+  static Future<List<_Bookmark>> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final list = <_Bookmark>[];
+    final raw = prefs.getString(_key);
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final decoded = json.decode(raw);
+        if (decoded is List) {
+          for (final item in decoded) {
+            if (item is Map<String, dynamic>) {
+              list.add(_Bookmark.fromJson(item));
+            } else if (item is Map) {
+              list.add(_Bookmark.fromJson(Map<String, dynamic>.from(item)));
+            }
+          }
+        }
+      } catch (_) {
+        // ملف قديم تالف: نبدأ بقائمة فارغة
+      }
+    }
+    if (list.isEmpty) {
+      // ترحيل العلامة الواحدة القديمة (bookmark_surah/bookmark_ayah) تلقائياً
+      final surah = prefs.getInt('bookmark_surah');
+      final ayah = prefs.getInt('bookmark_ayah');
+      if (surah != null && ayah != null && surah >= 1 && surah <= 114) {
+        list.add(
+          _Bookmark(
+            surah: surah,
+            surahName: _surahs[surah - 1].name,
+            ayah: ayah,
+          ),
+        );
+        await save(list);
+      }
+    }
+    return list;
+  }
+
+  static Future<void> save(List<_Bookmark> bookmarks) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _key,
+      json.encode(bookmarks.map((b) => b.toJson()).toList()),
+    );
+  }
+
+  /// يضيف علامة جديدة، ويرفع المكررة (نفس السورة والآية) إلى الأعلى.
+  static Future<List<_Bookmark>> add(_Bookmark bookmark) async {
+    final list = await load();
+    list.removeWhere(
+      (b) => b.surah == bookmark.surah && b.ayah == bookmark.ayah,
+    );
+    list.insert(0, bookmark);
+    while (list.length > _max) {
+      list.removeLast();
+    }
+    await save(list);
+    return list;
+  }
+
+  static Future<List<_Bookmark>> remove(_Bookmark bookmark) async {
+    final list = await load();
+    list.removeWhere(
+      (b) => b.surah == bookmark.surah && b.ayah == bookmark.ayah,
+    );
+    await save(list);
+    return list;
   }
 }
 

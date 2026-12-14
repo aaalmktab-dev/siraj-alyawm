@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:hijri/hijri_calendar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/data/egypt_locations.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../qibla/qibla_screen.dart';
@@ -16,16 +17,22 @@ class PrayerTimesScreen extends StatefulWidget {
   State<PrayerTimesScreen> createState() => _PrayerTimesScreenState();
 }
 
-class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
-  // Default fallback coordinates: Cairo, Egypt
+class _PrayerTimesScreenState extends State<PrayerTimesScreen>
+    with WidgetsBindingObserver {
+  // احتياطي: القاهرة، يُستخدم فقط عند تعذّر الوصول إلى GPS.
   double _latitude = 30.0444;
   double _longitude = 31.2357;
   String _locationLabel = 'القاهرة، مصر (افتراضي)';
   bool _loadingLocation = true;
+  // هل نستخدم مدينة اختارها المستخدم من القائمة؟
+  bool _usingSavedCity = false;
   bool _prayerNotifsEnabled = false;
   bool _adhkarNotifsEnabled = false;
 
   late PrayerTimes _prayerTimes;
+  // اليوم المحلي الذي حُسبت له المواقيت الحالية. إذا تغيّر (تطبيق تُرك مفتوحاً
+  // حتى منتصف الليل) تُعاد الحسابات حتى لا تبقى مواقيت الأمس معروضة.
+  DateTime _timesDate = DateTime.now();
   Timer? _countdownTimer;
   Duration _remaining = Duration.zero;
   Prayer _nextPrayer = Prayer.fajr;
@@ -33,20 +40,42 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     HijriCalendar.setLocal('ar');
     _calculatePrayerTimes();
     _loadNotificationPrefs();
-    _resolveLocation();
+    _initLocation();
     _countdownTimer = Timer.periodic(
       const Duration(seconds: 1),
-      (_) => _updateCountdown(),
+      (_) {
+        if (_refreshForNewDay()) return;
+        _updateCountdown();
+      },
     );
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _countdownTimer?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // العودة إلى التطبيق بعد منتصف الليل: أعِد الحساب ثم حدّث العدّاد فوراً.
+    if (state != AppLifecycleState.resumed) return;
+    if (_refreshForNewDay()) return;
+    _updateCountdown();
+  }
+
+  /// يعيد حساب المواقيت إذا تغيّر اليوم المحلي، ويُرجع true إذا جرى إعادة الحساب.
+  bool _refreshForNewDay() {
+    if (!mounted) return false;
+    if (DateUtils.isSameDay(DateTime.now(), _timesDate)) return false;
+    _calculatePrayerTimes();
+    setState(() {});
+    return true;
   }
 
   Future<void> _loadNotificationPrefs() async {
@@ -57,15 +86,19 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
       _adhkarNotifsEnabled = prefs.getBool('notif_adhkar_enabled') ?? false;
     });
     if (_prayerNotifsEnabled) {
-      NotificationService.instance
+      final granted = await NotificationService.instance
           .schedulePrayerNotifications(_prayerTimes, true);
+      if (!granted && mounted) setState(() => _prayerNotifsEnabled = false);
     }
     if (_adhkarNotifsEnabled) {
-      NotificationService.instance.scheduleAdhkarReminders(true);
+      final granted =
+          await NotificationService.instance.scheduleAdhkarReminders(true);
+      if (!granted && mounted) setState(() => _adhkarNotifsEnabled = false);
     }
   }
 
   void _calculatePrayerTimes() {
+    _timesDate = DateTime.now();
     final coordinates = Coordinates(_latitude, _longitude);
     final params = CalculationMethod.egyptian.getParameters();
     params.madhab = Madhab.shafi;
@@ -73,7 +106,10 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     _updateCountdown();
     if (_prayerNotifsEnabled) {
       NotificationService.instance
-          .schedulePrayerNotifications(_prayerTimes, true);
+          .schedulePrayerNotifications(_prayerTimes, true)
+          .then((granted) {
+        if (!granted && mounted) setState(() => _prayerNotifsEnabled = false);
+      });
     }
   }
 
@@ -104,13 +140,61 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     }
   }
 
+  /// يقرأ المدينة المحفوظة إن وُجدت، وإلا يستخدم GPS (الوضع الافتراضي).
+  Future<void> _initLocation() async {
+    final saved = await LocationStore.load();
+    if (!mounted) return;
+    if (saved != null) {
+      setState(() {
+        _latitude = saved.latitude;
+        _longitude = saved.longitude;
+        _locationLabel = saved.label;
+        _usingSavedCity = true;
+        _loadingLocation = false;
+        _calculatePrayerTimes();
+      });
+      return;
+    }
+    await _resolveLocation();
+  }
+
+  /// فتح قائمة المدن: اختيار مدينة أو العودة إلى GPS.
+  Future<void> _openCityPicker() async {
+    final choice = await showEgyptCityPicker(context);
+    if (choice == null || !mounted) return;
+    if (choice.useGps) {
+      await LocationStore.useGps();
+      if (!mounted) return;
+      setState(() {
+        _usingSavedCity = false;
+        _loadingLocation = true;
+      });
+      await _resolveLocation();
+      return;
+    }
+    final city = choice.city;
+    if (city == null) return;
+    await LocationStore.saveCity(city);
+    if (!mounted) return;
+    setState(() {
+      _latitude = city.latitude;
+      _longitude = city.longitude;
+      _locationLabel = LocationStore.labelFor(city);
+      _usingSavedCity = true;
+      _loadingLocation = false;
+      _calculatePrayerTimes();
+    });
+  }
+
   Future<void> _resolveLocation() async {
     try {
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
         if (mounted) {
           setState(() {
-            _locationLabel = 'القاهرة (خدمة الموقع متوقفة)';
+            if (!_usingSavedCity) {
+              _locationLabel = 'القاهرة (خدمة الموقع متوقفة)';
+            }
             _loadingLocation = false;
           });
         }
@@ -126,7 +210,9 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
           permission == LocationPermission.deniedForever) {
         if (mounted) {
           setState(() {
-            _locationLabel = 'القاهرة (بدون إذن الموقع)';
+            if (!_usingSavedCity) {
+              _locationLabel = 'القاهرة (بدون إذن الموقع)';
+            }
             _loadingLocation = false;
           });
         }
@@ -140,11 +226,13 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
         ),
       );
 
+      await LocationStore.useGps();
       if (mounted) {
         setState(() {
           _latitude = pos.latitude;
           _longitude = pos.longitude;
           _locationLabel = 'موقعك الحالي (GPS)';
+          _usingSavedCity = false;
           _loadingLocation = false;
           _calculatePrayerTimes();
         });
@@ -186,10 +274,22 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
                     value: _prayerNotifsEnabled,
                     activeColor: AppColors.emerald,
                     onChanged: (val) async {
-                      setState(() => _prayerNotifsEnabled = val);
-                      setSheetState(() {});
-                      await NotificationService.instance
-                          .schedulePrayerNotifications(_prayerTimes, val);
+                      if (!val) {
+                        setState(() => _prayerNotifsEnabled = false);
+                        setSheetState(() {});
+                        await NotificationService.instance
+                            .schedulePrayerNotifications(_prayerTimes, false);
+                        return;
+                      }
+                      // نطلب الإذن أولاً، ولا يُحفظ المفتاح مُفعّلاً إلا إذا مُنح
+                      final granted = await NotificationService.instance
+                          .schedulePrayerNotifications(_prayerTimes, true);
+                      if (!mounted) return;
+                      setState(() => _prayerNotifsEnabled = granted);
+                      if (ctx.mounted) {
+                        setSheetState(() {});
+                        if (!granted) _showNotificationsBlockedDialog();
+                      }
                     },
                   ),
                   SwitchListTile(
@@ -198,10 +298,22 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
                     value: _adhkarNotifsEnabled,
                     activeColor: AppColors.emerald,
                     onChanged: (val) async {
-                      setState(() => _adhkarNotifsEnabled = val);
-                      setSheetState(() {});
-                      await NotificationService.instance
-                          .scheduleAdhkarReminders(val);
+                      if (!val) {
+                        setState(() => _adhkarNotifsEnabled = false);
+                        setSheetState(() {});
+                        await NotificationService.instance
+                            .scheduleAdhkarReminders(false);
+                        return;
+                      }
+                      // نطلب الإذن أولاً، ولا يُحفظ المفتاح مُفعّلاً إلا إذا مُنح
+                      final granted = await NotificationService.instance
+                          .scheduleAdhkarReminders(true);
+                      if (!mounted) return;
+                      setState(() => _adhkarNotifsEnabled = granted);
+                      if (ctx.mounted) {
+                        setSheetState(() {});
+                        if (!granted) _showNotificationsBlockedDialog();
+                      }
                     },
                   ),
                   const SizedBox(height: 10),
@@ -259,6 +371,33 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     );
   }
 
+  /// رسالة قصيرة عند رفض إذن التنبيهات، مع طريق سريع لإعدادات التطبيق.
+  Future<void> _showNotificationsBlockedDialog() async {
+    await showDialog<void>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        title: const Text('التنبيهات متوقفة'),
+        content: const Text(
+          'التنبيهات مش مسموح بها للتطبيق. من إعدادات الهاتف فعّل التنبيهات لسِراج اليوم، وبعدين شغّل المفتاح تاني.',
+          style: TextStyle(height: 1.6),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dctx),
+            child: const Text('تمام'),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(dctx);
+              await Geolocator.openAppSettings();
+            },
+            child: const Text('فتح الإعدادات'),
+          ),
+        ],
+      ),
+    );
+  }
+
   String _prayerName(Prayer prayer) {
     switch (prayer) {
       case Prayer.fajr:
@@ -294,6 +433,10 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // فحص تغيّر اليوم عند إعادة بناء الشاشة (مثل التنقل بين التبويبات)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _refreshForNewDay();
+    });
     final hijri = HijriCalendar.now();
     final hijriText = '${hijri.hDay} ${hijri.longMonthName} ${hijri.hYear} هـ';
 
@@ -329,7 +472,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
             ),
           ),
           IconButton(
-            tooltip: 'تحديث الموقع',
+            tooltip: 'تحديد موقعي الحالي (GPS)',
             onPressed: () {
               setState(() => _loadingLocation = true);
               _resolveLocation();
@@ -375,6 +518,22 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
                           color: AppColors.cream,
                           fontSize: 14,
                         ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    TextButton.icon(
+                      onPressed: _openCityPicker,
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.gold,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: const Size(0, 32),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: const Icon(Icons.edit_location_alt_outlined,
+                          size: 16),
+                      label: const Text(
+                        'تغيير المدينة',
+                        style: TextStyle(fontSize: 12),
                       ),
                     ),
                   ],
