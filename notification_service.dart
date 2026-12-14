@@ -3,6 +3,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
+import '../data/egypt_locations.dart';
 
 class NotificationService {
   NotificationService._();
@@ -232,7 +233,12 @@ class NotificationService {
   }
 
   /// يُرجع false إذا طُلبت التذكيرات لكن الإذن لم يُمنح.
-  Future<bool> scheduleAdhkarReminders(bool enabled) async {
+  /// تتبع التذكيرات الفجر والمغرب لمدينة المستخدم، وترجع إلى 6:30 و17:30
+  /// إذا تعذّر حساب المواقيت.
+  Future<bool> scheduleAdhkarReminders(
+    bool enabled, {
+    PrayerTimes? prayerTimes,
+  }) async {
     await init();
     final prefs = await SharedPreferences.getInstance();
     if (enabled && !await requestPermissions()) {
@@ -257,25 +263,67 @@ class NotificationService {
 
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
+    final baseTimes = prayerTimes ?? await _savedCityPrayerTimes();
     for (var day = 0; day < _daysAhead; day++) {
       final base = today.add(Duration(days: day));
+      PrayerTimes? dayTimes;
+      if (baseTimes != null) {
+        try {
+          dayTimes = day == 0
+              ? baseTimes
+              : PrayerTimes(
+                  baseTimes.coordinates,
+                  DateComponents.from(base),
+                  baseTimes.calculationParameters,
+                );
+        } catch (_) {
+          dayTimes = null;
+        }
+      }
+      final morningTarget =
+          dayTimes?.fajr ?? DateTime(base.year, base.month, base.day, 6, 30);
+      final eveningTarget =
+          dayTimes?.maghrib ?? DateTime(base.year, base.month, base.day, 17, 30);
       final slots = [
-        (0, 6, 30, 'أذكار الصباح', 'ابدأ يومك بذكر الله وحصّن نفسك بأذكار الصباح'),
-        (1, 17, 30, 'أذكار المساء', 'موعد أذكار المساء — ألا بذكر الله تطمئن القلوب'),
+        (
+          0,
+          morningTarget,
+          'أذكار الصباح',
+          'ابدأ يومك بذكر الله وحصّن نفسك بأذكار الصباح',
+        ),
+        (
+          1,
+          eveningTarget,
+          'أذكار المساء',
+          'موعد أذكار المساء — ألا بذكر الله تطمئن القلوب',
+        ),
       ];
       for (final slot in slots) {
-        final target =
-            DateTime(base.year, base.month, base.day, slot.$2, slot.$3);
-        if (!target.isAfter(now)) continue;
+        if (!slot.$2.isAfter(now)) continue;
         await _safeZonedSchedule(
           id: _adhkarIdBase + day * 2 + slot.$1,
-          title: slot.$4,
-          body: slot.$5,
-          target: target,
+          title: slot.$3,
+          body: slot.$4,
+          target: slot.$2,
           details: details,
         );
       }
     }
     return true;
+  }
+
+  /// مواقيت مدينة المستخدم المحفوظة، أو null إذا لم تكن هناك مدينة محفوظة.
+  Future<PrayerTimes?> _savedCityPrayerTimes() async {
+    try {
+      final saved = await LocationStore.load();
+      if (saved == null) return null;
+      return PrayerTimes(
+        Coordinates(saved.latitude, saved.longitude),
+        DateComponents.from(DateTime.now()),
+        CalculationMethod.egyptian.getParameters(),
+      );
+    } catch (_) {
+      return null;
+    }
   }
 }
