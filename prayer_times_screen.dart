@@ -304,7 +304,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen>
                   ),
                   SwitchListTile(
                     title: const Text('تذكير أذكار الصباح والمساء'),
-                    subtitle: const Text('عند الفجر والمغرب حسب مدينتك'),
+                    subtitle: const Text('عند الفجر وبعد العصر حسب مدينتك'),
                     value: _adhkarNotifsEnabled,
                     activeColor: AppColors.emerald,
                     onChanged: (val) async {
