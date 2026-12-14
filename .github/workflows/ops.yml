@@ -30,7 +30,9 @@ jobs:
           gh run download 49334794325 -n siraj-alyawm-apk -D out
           echo "download rc=$?"
           find out -maxdepth 2 -type f | head
-          cp out/app-release.apk siraj-alyawm.apk
+          APK=$(find out -name app-release.apk | head -1)
+          echo "apk=$APK"
+          cp "$APK" siraj-alyawm.apk
           ls -l siraj-alyawm.apk
           gh release create v1.4.0 siraj-alyawm.apk --target 6a9f936613400ee67e63594e975c181cd9ea954f --title "سِراج اليوم 1.4.0" --notes "تحديث جديد لتطبيق سِراج اليوم. أضفنا زر قناة التطبيق على واتساب في تبويب «المزيد»، وأصلحنا مواقيت الصلاة وأذكار الصباح والمساء. التحميل من نفس الرابط المعتاد."
           echo "release rc=$?"
