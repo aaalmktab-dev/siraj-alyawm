@@ -210,6 +210,36 @@ class MoreHubScreen extends StatelessWidget {
     }
   }
 
+  static final Uri _whatsappChannelUri =
+      Uri.parse('https://whatsapp.com/channel/0029VbEFyUC4SpkQ1xxyJJ1K');
+
+  /// يفتح قناة التطبيق على واتساب خارج التطبيق، ولو تعذّر ينسخ اللينك.
+  Future<void> _joinWhatsAppChannel(BuildContext context) async {
+    try {
+      final launched = await launchUrl(
+        _whatsappChannelUri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (launched) return;
+    } catch (_) {
+      // المتابعة للنسخ الاحتياطي
+    }
+    await Clipboard.setData(
+      const ClipboardData(
+        text: 'https://whatsapp.com/channel/0029VbEFyUC4SpkQ1xxyJJ1K',
+      ),
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'تعذّر فتح الرابط. نسخنا لك لينك القناة، تقدر تفتحه من المتصفح.',
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -220,6 +250,67 @@ class MoreHubScreen extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              Card(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => _joinWhatsAppChannel(context),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          backgroundColor: AppColors.emerald.withOpacity(0.14),
+                          child: const Icon(
+                            Icons.chat_bubble_outline_rounded,
+                            color: AppColors.emerald,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'انضم لقناة التطبيق على واتساب',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14.5,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'كل جديد عن سِراج اليوم وأحدث الفيديوهات أول ما تنزل',
+                                style: TextStyle(fontSize: 12.5, height: 1.5),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: AppColors.emerald,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Text(
+                            'انضم',
+                            style: TextStyle(
+                              color: AppColors.cream,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
               Card(
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
