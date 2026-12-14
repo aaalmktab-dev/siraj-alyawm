@@ -17,22 +17,26 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Merge reviewed work into main
-        if: inputs.action == 'merge'
-        run: |
-          git config user.name ci
-          git config user.email ci@users.noreply.github.com
-          git fetch --no-tags origin +refs/heads/feature/whatsapp-channel-1.4.0:refs/remotes/origin/feature/whatsapp-channel-1.4.0
-          git merge --no-ff -m "Merge the reviewed 1.4.0 work: WhatsApp channel card and version 1.4.0+8" 81ab21e95c
-          git push origin HEAD:main
       - name: Create the v1.4.0 release
         if: inputs.action == 'release'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          RUN=$(gh run list --workflow=build_apk.yml --branch=main --limit=1 --json databaseId,conclusion --jq '.[0].databaseId')
-          echo "using build run $RUN"
-          gh run download "$RUN" -n siraj-alyawm-apk -D out
-          cp out/app-release.apk siraj-alyawm.apk
-          ls -l siraj-alyawm.apk
-          gh release create v1.4.0 siraj-alyawm.apk --target "$GITHUB_SHA" --title "سِراج اليوم 1.4.0" --notes "تحديث جديد لتطبيق سِراج اليوم. أضفنا زر قناة التطبيق على واتساب في تبويب «المزيد» لتتابع كل جديد وأحدث الفيديوهات أول ما تنزل، وأصلحنا مواقيت الصلاة وأذكار الصباح والمساء. التحميل من نفس الرابط المعتاد."
+          LOG=/tmp/release.log
+          {
+            echo "start $(date -u)"
+            gh run download 49334794325 -n siraj-alyawm-apk -D out
+            cp out/app-release.apk siraj-alyawm.apk
+            ls -l siraj-alyawm.apk
+            gh release create v1.4.0 siraj-alyawm.apk --target 6a9f936613400ee67e63594e975c181cd9ea954f --title "سِراج اليوم 1.4.0" --notes "تحديث جديد لتطبيق سِراج اليوم. أضفنا زر قناة التطبيق على واتساب في تبويب «المزيد»، وأصلحنا مواقيت الصلاة وأذكار الصباح والمساء. التحميل من نفس الرابط المعتاد."
+            echo "done $(date -u)"
+          } > "$LOG" 2>&1
+          RC=$?
+          cat "$LOG"
+          git config user.name ci
+          git config user.email ci@users.noreply.github.com
+          BLOB=$(git hash-object -w "$LOG")
+          TREE=$(printf '100644 blob %s\trelease.log\n' "$BLOB" | git mktree)
+          COMMIT=$(git commit-tree "$TREE" -m "release log $GITHUB_RUN_ID")
+          git push -f origin "$COMMIT:refs/heads/ci-diagnostics"
+          exit $RC
