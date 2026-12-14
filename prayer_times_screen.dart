@@ -92,7 +92,10 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen>
     }
     if (_adhkarNotifsEnabled) {
       final granted =
-          await NotificationService.instance.scheduleAdhkarReminders(true);
+          await NotificationService.instance.scheduleAdhkarReminders(
+            true,
+            prayerTimes: _prayerTimes,
+          );
       if (!granted && mounted) setState(() => _adhkarNotifsEnabled = false);
     }
   }
@@ -110,6 +113,13 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen>
           .then((granted) {
         if (!granted && mounted) setState(() => _prayerNotifsEnabled = false);
       });
+    }
+    if (_adhkarNotifsEnabled) {
+      // المواقيت تتغيّر مع المدينة والتاريخ، فتُعاد جدولة تذكيرات الأذكار معها.
+      NotificationService.instance.scheduleAdhkarReminders(
+        true,
+        prayerTimes: _prayerTimes,
+      );
     }
   }
 
@@ -294,7 +304,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen>
                   ),
                   SwitchListTile(
                     title: const Text('تذكير أذكار الصباح والمساء'),
-                    subtitle: const Text('يومياً 6:30 صباحاً و 5:30 مساءً'),
+                    subtitle: const Text('عند الفجر والمغرب حسب مدينتك'),
                     value: _adhkarNotifsEnabled,
                     activeColor: AppColors.emerald,
                     onChanged: (val) async {
@@ -307,7 +317,10 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen>
                       }
                       // نطلب الإذن أولاً، ولا يُحفظ المفتاح مُفعّلاً إلا إذا مُنح
                       final granted = await NotificationService.instance
-                          .scheduleAdhkarReminders(true);
+                          .scheduleAdhkarReminders(
+                        true,
+                        prayerTimes: _prayerTimes,
+                      );
                       if (!mounted) return;
                       setState(() => _adhkarNotifsEnabled = granted);
                       if (ctx.mounted) {
