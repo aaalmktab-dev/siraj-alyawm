@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:adhan/adhan.dart';
 import '../../core/data/egypt_locations.dart';
+import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
 
 class AdhkarScreen extends StatefulWidget {
@@ -196,7 +197,7 @@ class _AdhkarScreenState extends State<AdhkarScreen>
     final today = _timesFor(now);
     if (today == null) return null;
     try {
-      const postPrayerWindow = Duration(minutes: 45);
+      const postPrayerWindow = NotificationService.postPrayerAdhkarDelay;
       for (final t in <DateTime>[
         today.fajr,
         today.dhuhr,
