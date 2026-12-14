@@ -436,7 +436,11 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
               const SizedBox(height: 10),
               Text(
                 ayah.tafsir,
-                style: const TextStyle(fontSize: 16, height: 1.7),
+                style: const TextStyle(
+                  fontFamily: 'Amiri',
+                  fontSize: 16,
+                  height: 1.7,
+                ),
               ),
               const SizedBox(height: 12),
             ],
@@ -574,6 +578,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                         '${ayah.text} ﴿${ayah.numberInSurah}﴾',
                         textAlign: TextAlign.justify,
                         style: TextStyle(
+                          fontFamily: 'Amiri',
                           color: textColor,
                           fontSize: _fontSize,
                           height: 1.9,
