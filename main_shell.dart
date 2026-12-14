@@ -129,7 +129,7 @@ class _MainShellState extends State<MainShell> {
             icon: Icon(Icons.menu_book_outlined),
             selectedIcon:
                 Icon(Icons.menu_book_rounded, color: AppColors.emerald),
-            label: 'القرآن',
+            label: 'قصص',
           ),
           NavigationDestination(
             icon: Icon(Icons.auto_awesome_outlined),
