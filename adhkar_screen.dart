@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:adhan/adhan.dart';
+import '../../core/data/egypt_locations.dart';
 import '../../core/theme/app_theme.dart';
 
 class AdhkarScreen extends StatefulWidget {
@@ -30,6 +32,16 @@ class _AdhkarScreenState extends State<AdhkarScreen>
   // اليوم المحلي (سنة-شهر-يوم) الذي تنتمي إليه حالة الإنجاز لكل قائمة أذكار،
   // فإذا تغيّر اليوم المحلي عُدّت القائمة جديدة وبدأت من أولها.
   final Map<String, String> _categoryDay = {};
+
+  // أذكار ما بعد الصلاة تتبع نافذة الصلاة الحالية لا منتصف الليل،
+  // ويبقى مفتاحها على تاريخ اليوم إن تعذّر حساب المواقيت.
+  static const String _postPrayerCategory = 'أذكار بعد الصلاة';
+  static const String _morningCategory = 'أذكار الصباح';
+  static const String _eveningCategory = 'أذكار المساء';
+  double? _lat;
+  double? _lng;
+  // آخر قسم اقترحه الوقت، حتى لا يُلغى اختيار المستخدم اليدوي قبل النافذة التالية.
+  String? _lastAutoCategory;
   final List<String> _tasbihOptions = const [
     'سبحان الله',
     'الحمد لله',
@@ -65,16 +77,159 @@ class _AdhkarScreenState extends State<AdhkarScreen>
     return '${now.year}-$m-$d';
   }
 
+  String _dateKeyOf(DateTime d) {
+    final m = d.month.toString().padLeft(2, '0');
+    final day = d.day.toString().padLeft(2, '0');
+    return '${d.year}-$m-$day';
+  }
+
+  PrayerTimes _prayerTimesFor(DateTime day, double lat, double lng) {
+    return PrayerTimes(
+      Coordinates(lat, lng),
+      DateComponents.from(day),
+      CalculationMethod.egyptian.getParameters(),
+    );
+  }
+
+  String _prayerKeyName(Prayer p) {
+    if (p == Prayer.fajr) return 'fajr';
+    if (p == Prayer.dhuhr) return 'dhuhr';
+    if (p == Prayer.asr) return 'asr';
+    if (p == Prayer.maghrib) return 'maghrib';
+    if (p == Prayer.isha) return 'isha';
+    return 'none';
+  }
+
+  PrayerTimes? _timesFor(DateTime day) {
+    final lat = _lat;
+    final lng = _lng;
+    if (lat == null || lng == null) return null;
+    try {
+      return _prayerTimesFor(day, lat, lng);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// مفتاح نافذة الصلاة الحالية مثل 2026-12-14:asr، من وقت الصلاة إلى وقت
+  /// الصلاة التالية. يُرجع null إن لم تكن هناك مدينة محفوظة أو تعذّر الحساب.
+  String? _currentPrayerWindowKey() {
+    final now = DateTime.now();
+    final today = _timesFor(now);
+    if (today == null) return null;
+    try {
+      const prayers = <Prayer>[
+        Prayer.fajr,
+        Prayer.dhuhr,
+        Prayer.asr,
+        Prayer.maghrib,
+        Prayer.isha,
+      ];
+      Prayer? lastPrayer;
+      DateTime? lastTime;
+      for (final p in prayers) {
+        final t = today.timeForPrayer(p);
+        if (t != null && !t.isAfter(now)) {
+          lastPrayer = p;
+          lastTime = t;
+        }
+      }
+      if (lastPrayer == null || lastTime == null) {
+        // قبل فجر اليوم: ما زلنا في نافذة عشاء أمس.
+        final yesterday = _timesFor(now.subtract(const Duration(days: 1)));
+        final isha = yesterday?.timeForPrayer(Prayer.isha);
+        if (isha == null) return null;
+        return '${_dateKeyOf(isha)}:isha';
+      }
+      return '${_dateKeyOf(lastTime)}:${_prayerKeyName(lastPrayer)}';
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// مفتاح نافذة الصباح: فجر اليوم، أو فجر أمس قبل الفجر.
+  String? _morningWindowKey() {
+    final now = DateTime.now();
+    final today = _timesFor(now);
+    if (today == null) return null;
+    try {
+      if (!now.isBefore(today.fajr)) return '${_dateKeyOf(today.fajr)}:fajr';
+      final yesterday = _timesFor(now.subtract(const Duration(days: 1)));
+      if (yesterday == null) return null;
+      return '${_dateKeyOf(yesterday.fajr)}:fajr';
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// مفتاح نافذة المساء: عصر اليوم، أو عصر أمس قبل العصر.
+  String? _eveningWindowKey() {
+    final now = DateTime.now();
+    final today = _timesFor(now);
+    if (today == null) return null;
+    try {
+      if (!now.isBefore(today.asr)) return '${_dateKeyOf(today.asr)}:asr';
+      final yesterday = _timesFor(now.subtract(const Duration(days: 1)));
+      if (yesterday == null) return null;
+      return '${_dateKeyOf(yesterday.asr)}:asr';
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// المفتاح المتوقّع لكل قائمة: الصباح تتبع الفجر، والمساء تتبع العصر، وما بعد
+  /// الصلاة يتبع نافذة الصلاة الحالية، والبقية تتبع اليوم المحلي. وكلها ترجع
+  /// إلى اليوم المحلي إذا تعذّر حساب المواقيت.
+  String _expectedKeyFor(String category) {
+    String? key;
+    if (category == _morningCategory) key = _morningWindowKey();
+    if (category == _eveningCategory) key = _eveningWindowKey();
+    if (category == _postPrayerCategory) key = _currentPrayerWindowKey();
+    return key ?? _todayKey();
+  }
+
+  /// القسم الذي يقترحه الوقت الحالي، أو null إن لم تكن هناك نافذة واضحة.
+  /// الصباح: من الفجر إلى الشروق. المساء: من العصر إلى الفجر.
+  /// وما بعد الصلاة: أول ٤٥ دقيقة بعد كل صلاة.
+  String? _autoCategoryForNow() {
+    final now = DateTime.now();
+    final today = _timesFor(now);
+    if (today == null) return null;
+    try {
+      const postPrayerWindow = Duration(minutes: 45);
+      for (final t in <DateTime>[
+        today.fajr,
+        today.dhuhr,
+        today.asr,
+        today.maghrib,
+        today.isha,
+      ]) {
+        if (!now.isBefore(t) && now.isBefore(t.add(postPrayerWindow))) {
+          return _postPrayerCategory;
+        }
+      }
+      if (!now.isBefore(today.fajr) && now.isBefore(today.sunrise)) {
+        return _morningCategory;
+      }
+      if (!now.isBefore(today.asr) || now.isBefore(today.fajr)) {
+        return _eveningCategory;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   // يُصفّر كل قائمة تنتمي إلى يوم سابق، ويُرجع true إذا جرى تصفير
   bool _resetStaleCategories() {
-    final today = _todayKey();
     var changed = false;
     for (final entry in _categories.entries) {
-      if (_categoryDay[entry.key] == today) continue;
+      final expected = _expectedKeyFor(entry.key);
+      if (_categoryDay[entry.key] == expected) continue;
       for (final item in entry.value) {
         item.remaining = item.total;
       }
-      _categoryDay[entry.key] = today;
+      _categoryDay[entry.key] = expected;
       changed = true;
     }
     return changed;
@@ -82,7 +237,17 @@ class _AdhkarScreenState extends State<AdhkarScreen>
 
   void _refreshForNewDay() {
     if (!mounted || _loading) return;
-    if (_resetStaleCategories()) {
+    var changed = _resetStaleCategories();
+    final auto = _autoCategoryForNow();
+    if (auto != null && auto != _lastAutoCategory) {
+      // بدأت نافذة جديدة: نعرض قسمها. الاختيار اليدوي يبقى حتى النافذة التالية.
+      _lastAutoCategory = auto;
+      if (_categories.containsKey(auto) && _selectedCategory != auto) {
+        _selectedCategory = auto;
+        changed = true;
+      }
+    }
+    if (changed) {
       setState(() {});
       _saveRemaining();
     }
@@ -91,6 +256,12 @@ class _AdhkarScreenState extends State<AdhkarScreen>
   Future<void> _loadAdhkar() async {
     final prefs = await SharedPreferences.getInstance();
     try {
+      // المدينة المحفوظة فقط، بدون أي طلب موقع من هذه الشاشة.
+      try {
+        final savedLocation = await LocationStore.load();
+        _lat = savedLocation?.latitude;
+        _lng = savedLocation?.longitude;
+      } catch (_) {}
       final raw = await rootBundle.loadString('assets/data/adhkar_and_duas.json');
       final decoded = json.decode(raw) as Map<String, dynamic>;
       final parsed = <String, List<_DhikrItem>>{};
@@ -107,12 +278,12 @@ class _AdhkarScreenState extends State<AdhkarScreen>
       }
       // استرجاع ما تبقّى من كل ذكر كما تركه المستخدم آخر مرة،
       // لكن فقط إذا كان محفوظاً من اليوم المحلي نفسه؛ وإلا تبدأ القائمة جديدة
-      final today = _todayKey();
       final saved = _decodeRemaining(prefs.getString(_keyRemaining));
       for (final entry in parsed.entries) {
-        _categoryDay[entry.key] = today;
+        final expected = _expectedKeyFor(entry.key);
+        _categoryDay[entry.key] = expected;
         final savedEntry = saved[entry.key];
-        if (savedEntry == null || savedEntry.date != today) continue;
+        if (savedEntry == null || savedEntry.date != expected) continue;
         final savedList = savedEntry.remaining;
         for (var i = 0; i < entry.value.length && i < savedList.length; i++) {
           final item = entry.value[i];
@@ -124,6 +295,11 @@ class _AdhkarScreenState extends State<AdhkarScreen>
       if (mounted) {
         setState(() {
           _categories = parsed;
+          final auto = _autoCategoryForNow();
+          if (auto != null && parsed.containsKey(auto)) {
+            _selectedCategory = auto;
+            _lastAutoCategory = auto;
+          }
           if (parsed.isNotEmpty && !parsed.containsKey(_selectedCategory)) {
             _selectedCategory = parsed.keys.first;
           }
@@ -169,11 +345,10 @@ class _AdhkarScreenState extends State<AdhkarScreen>
     // لا تُحفظ حالة يوم سابق موسومةً باليوم الحالي
     _resetStaleCategories();
     final prefs = await SharedPreferences.getInstance();
-    final today = _todayKey();
     final data = <String, dynamic>{
       for (final entry in _categories.entries)
         entry.key: <String, dynamic>{
-          'date': _categoryDay[entry.key] ?? today,
+          'date': _categoryDay[entry.key] ?? _expectedKeyFor(entry.key),
           'remaining': entry.value.map((e) => e.remaining).toList(),
         },
     };
