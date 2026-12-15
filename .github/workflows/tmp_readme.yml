@@ -1,0 +1,27 @@
+name: tmp-readme-colour
+on:
+  push:
+    branches: [tmp/readme-colour]
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: tmp/readme-colour
+          fetch-depth: 0
+      - name: Patch the colour row
+        run: |
+          python3 -c 'import io; p="README.md"; s=io.open(p,encoding="utf-8").read(); old="\u062e\u0644\u0641\u064a\u0629 \u0627\u0644\u0634\u0627\u0634\u0627\u062a \u0648\u0635\u0641\u062d\u0627\u062a \u0627\u0644\u0645\u0635\u062d\u0641 \u0627\u0644\u0646\u0647\u0627\u0631\u064a\u0629"; new="\u062e\u0644\u0641\u064a\u0629 \u0627\u0644\u0634\u0627\u0634\u0627\u062a \u0627\u0644\u0646\u0647\u0627\u0631\u064a\u0629"; assert s.count(old)==1, s.count(old); io.open(p,"w",encoding="utf-8").write(s.replace(old,new))'
+          grep -n "\u0627\u0644\u062e\u0644\u0641\u064a\u0629" README.md
+      - name: Commit to main
+        run: |
+          git config user.name "siraj-bot"
+          git config user.email "actions@github.com"
+          git rm -q .github/workflows/tmp_readme.yml
+          git add README.md
+          git commit -m "docs: colour table no longer mentions mushaf pages [skip ci]"
+          git push origin HEAD:main
+          git log --oneline -2
