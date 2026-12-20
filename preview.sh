@@ -90,6 +90,20 @@ patch('pubspec.yaml', 'version: 1.4.6+20', 'version: 1.4.7+21')
 patch('update_service.dart', "currentVersion = '1.4.6';", "currentVersion = '1.4.7';")
 patch('main_shell.dart', "label: 'قصص',", "label: 'القرآن',")
 PY
+  python3 - <<'PYQ'
+from pathlib import Path
+p = Path('pubspec.yaml')
+t = p.read_text(encoding='utf-8')
+if 'assets/data/quran/' in t:
+    print('pubspec already declares assets/data/quran/')
+else:
+    if '    - assets/data/\n' not in t:
+        raise SystemExit('pubspec asset block not found')
+    t = t.replace('    - assets/data/\n', '    - assets/data/\n    - assets/data/quran/\n', 1)
+    p.write_text(t, encoding='utf-8')
+    print('pubspec: declared assets/data/quran/ so the surah files are packaged')
+PYQ
+  grep -n 'assets/data/quran/' pubspec.yaml || true
   grep -n '^version:' pubspec.yaml
   grep -n 'currentVersion =' update_service.dart
   grep -n "label: 'القرآن'" main_shell.dart
@@ -126,7 +140,9 @@ PY
   unzip -p "$APK" lib/arm64-v8a/libapp.so > /tmp/libapp.so
   echo "--- version constants inside the compiled snapshot ---"
   strings /tmp/libapp.so | grep -xE '1\.4\.[0-9]+' | sort | uniq -c
-  echo "--- bundled Quran files in the APK: $(unzip -l "$APK" | grep -c 'assets/data/quran/surah_')"
+  QCOUNT=$(unzip -l "$APK" | grep -c 'assets/data/quran/surah_')
+  echo "--- bundled Quran files in the APK: $QCOUNT"
+  sum "- bundled surah files inside the APK: $QCOUNT"
   echo "--- source sha256 of surah_002.json: $(sha256sum assets/data/quran/surah_002.json | awk '{print $1}')"
   echo "--- surah 2 verse 1 as it sits inside the built APK:"
   unzip -p "$APK" assets/flutter_assets/assets/data/quran/surah_002.json > /tmp/apk_s2.json 2>/dev/null || unzip -p "$APK" assets/data/quran/surah_002.json > /tmp/apk_s2.json
