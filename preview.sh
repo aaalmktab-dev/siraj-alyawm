@@ -104,8 +104,8 @@ boot_emulator() {
   export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
   echo "=== host ==="
   nproc; free -g | head -2; df -h / | tail -1
-  ls -l /dev/kvm 2>&1
-  echo "vmx/svm flags: $(grep -cE 'vmx|svm' /proc/cpuinfo)"
+  KVM=$(ls -l /dev/kvm 2>&1); echo "$KVM"; sum "- /dev/kvm: $KVM"
+  FLAGS=$(grep -cE 'vmx|svm' /proc/cpuinfo); echo "vmx/svm flags: $FLAGS"; sum "- vmx/svm flags: $FLAGS"
   sudo chmod 666 /dev/kvm 2>/dev/null || echo "no kvm to chmod"
   command -v adb emulator sdkmanager avdmanager
   echo "=== install system image ==="
@@ -113,18 +113,21 @@ boot_emulator() {
   echo "sdkmanager rc=$?"; tail -5 /tmp/sdk.log
   echo no | avdmanager create avd -n siraj -k "system-images;android-30;default;x86_64" -d pixel_5 --force
   echo "=== accel check ==="
-  emulator -accel-check 2>&1 | head -5
+  ACCEL=$(emulator -accel-check 2>&1 | tr '\n' ' '); echo "$ACCEL"; sum "- accel-check: $ACCEL"
   echo "=== launch ==="
   nohup emulator -avd siraj -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -camera-back none -camera-front none -memory 2048 -cores 2 > /tmp/emu.log 2>&1 &
   adb start-server
   local b=""
-  for i in $(seq 1 100); do
+  sleep 15; echo "--- first emulator log lines ---"; head -20 /tmp/emu.log
+  for i in $(seq 1 60); do
     b=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
     if [ "$b" = "1" ]; then echo "booted after $((i*5))s"; break; fi
     sleep 5
   done
   echo "boot_completed=${b:-NONE}"
+  sum "- boot_completed: ${b:-NONE}"
   tail -25 /tmp/emu.log
+  sum "- emulator log tail: $(tail -8 /tmp/emu.log | tr '\n' ' ' | cut -c1-900)"
   adb devices
   [ "$b" = "1" ] || return 1
   adb shell input keyevent 82 >/dev/null 2>&1
@@ -283,4 +286,4 @@ case "${1:-}" in
   *) echo "usage: $0 build|shots|publish"; exit 2 ;;
 esac
 
-# run-tag: r5
+# run-tag: r6
