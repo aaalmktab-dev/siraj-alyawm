@@ -2,10 +2,12 @@ name: quran-preview
 on:
   push:
     branches: [quran-amiri-preview]
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
   preview:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[run]')
     runs-on: ubuntu-latest
     env:
       KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -27,15 +29,7 @@ jobs:
       - name: Build candidate
         run: bash preview.sh build
       - name: Emulator screenshots
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 33
-          target: google_apis
-          arch: x86_64
-          profile: pixel_5
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: bash preview.sh shots
+        run: bash preview.sh shots
       - name: Draft preview release
         if: always()
         run: bash preview.sh publish
