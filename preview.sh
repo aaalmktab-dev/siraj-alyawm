@@ -27,6 +27,53 @@ build_phase() {
   done
   echo "surah files: $(ls assets/data/quran | wc -l)"
   du -sh assets/data/quran
+
+  echo "--- the bundled edition carries the basmala inside verse 1; strip it (all but 1 and 9) ---"
+  python3 - <<'PYFIX'
+import glob, json, unicodedata
+BASE = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ'
+def norm(s):
+    return ''.join(c for c in s if unicodedata.category(c) not in ('Mn', 'Cf'))
+target = norm(BASE)
+fixed = 0
+for path in sorted(glob.glob('assets/data/quran/surah_*.json')):
+    n = int(path.rsplit('_', 1)[1].split('.')[0])
+    if n in (1, 9):
+        continue
+    data = json.load(open(path, encoding='utf-8'))
+    first = data[0]['text']
+    if not norm(first).startswith(target):
+        continue
+    seen = 0
+    cut = 0
+    for i, ch in enumerate(first):
+        if unicodedata.category(ch) in ('Mn', 'Cf'):
+            continue
+        if seen < len(target):
+            seen += 1
+            cut = i + 1
+    rest = first[cut:]
+    i = 0
+    while i < len(rest) and (unicodedata.category(rest[i]) in ('Mn', 'Cf') or rest[i].isspace()):
+        i += 1
+    data[0]['text'] = rest[i:]
+    json.dump(data, open(path, 'w', encoding='utf-8'), ensure_ascii=False)
+    fixed += 1
+print('basmala stripped from verse 1 in', fixed, 'surahs')
+left = 0
+for path in sorted(glob.glob('assets/data/quran/surah_*.json')):
+    n = int(path.rsplit('_', 1)[1].split('.')[0])
+    if n in (1, 9):
+        continue
+    data = json.load(open(path, encoding='utf-8'))
+    if norm(data[0]['text']).startswith(target):
+        left += 1
+print('surahs still carrying it:', left)
+s2 = json.load(open('assets/data/quran/surah_002.json', encoding='utf-8'))
+print('2:1 =', s2[0]['text'])
+print('2:2 =', s2[1]['text'][:40])
+assert left == 0, 'basmala still inside verse 1'
+PYFIX
   sum "- Quran reader restored from 1.4.3 with $(ls assets/data/quran | wc -l) bundled surah files"
 
   log "2/4 version 1.4.7+21 and the tab label back to «القرآن»"
@@ -218,6 +265,10 @@ XML
     tap 540 857
     sleep 3
     shot "$p-04-baqarah-top"
+    tap 540 700
+    sleep 3
+    shot "$p-04b-tafsir-first-ayah"
+    back
     swipe_up; shot "$p-05-baqarah-scroll1"
     swipe_up; shot "$p-06-baqarah-scroll2"
     swipe_up; shot "$p-07-baqarah-scroll3"
@@ -302,4 +353,4 @@ case "${1:-}" in
   *) echo "usage: $0 build|shots|publish"; exit 2 ;;
 esac
 
-# run-tag: r10
+# run-tag: r11
