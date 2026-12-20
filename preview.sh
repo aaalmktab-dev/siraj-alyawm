@@ -254,12 +254,14 @@ XML
 
   log "AFTER — candidate 1.4.7"
   quran_sequence after
+  launch
   tap 93 2070
   sleep 2
   shot after-10-more-top
   swipe_up; shot after-11-more-2
   swipe_up; shot after-12-more-3
   swipe_up; shot after-13-more-4
+  swipe_up; shot after-17-more-5
   tap 540 2070
   sleep 2
   shot after-14-adhkar
@@ -300,4 +302,4 @@ case "${1:-}" in
   *) echo "usage: $0 build|shots|publish"; exit 2 ;;
 esac
 
-# run-tag: r9
+# run-tag: r10
