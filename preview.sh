@@ -282,3 +282,5 @@ case "${1:-}" in
   publish) publish_phase ;;
   *) echo "usage: $0 build|shots|publish"; exit 2 ;;
 esac
+
+# run-tag: r5
