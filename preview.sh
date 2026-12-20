@@ -109,17 +109,31 @@ boot_emulator() {
   sudo chmod 666 /dev/kvm 2>/dev/null || echo "no kvm to chmod"
   command -v adb emulator sdkmanager avdmanager
   echo "=== install system image ==="
-  yes | sdkmanager --install "system-images;android-30;default;x86_64" "platform-tools" "emulator" > /tmp/sdk.log 2>&1
-  echo "sdkmanager rc=$?"; tail -5 /tmp/sdk.log
-  echo no | avdmanager create avd -n siraj -k "system-images;android-30;default;x86_64" -d pixel_5 --force
+  export ANDROID_AVD_HOME=${ANDROID_AVD_HOME:-$HOME/.android/avd}
+  mkdir -p "$ANDROID_AVD_HOME"
+  SDKM=$(command -v sdkmanager || echo "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager")
+  AVDM=$(command -v avdmanager || echo "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager")
+  EMU=$(command -v emulator || echo "$ANDROID_HOME/emulator/emulator")
+  echo "sdkmanager=$SDKM avdmanager=$AVDM emulator=$EMU"
+  sum "- sdkmanager=$SDKM avdmanager=$AVDM"
+  ( yes | "$SDKM" --licenses > /tmp/sdk.log 2>&1 ) || true
+  ( yes | "$SDKM" --install "system-images;android-30;default;x86_64" "platform-tools" "emulator" >> /tmp/sdk.log 2>&1 ) || true
+  echo "sdk tail: $(tail -3 /tmp/sdk.log | tr '\n' ' ')"
+  sum "- sdk tail: $(tail -3 /tmp/sdk.log | tr '\n' ' ' | cut -c1-500)"
+  echo no | "$AVDM" create avd -n siraj -k "system-images;android-30;default;x86_64" -d pixel_5 --force --path "$ANDROID_AVD_HOME/siraj.avd" > /tmp/avd.log 2>&1
+  echo "avd rc=$?"; cat /tmp/avd.log
+  sum "- avd create log: $(tail -5 /tmp/avd.log | tr '\n' ' ' | cut -c1-500)"
+  ls -l "$ANDROID_AVD_HOME"
+  sum "- avd dir: $(ls "$ANDROID_AVD_HOME" | tr '\n' ' ')"
+  sum "- avd list: $("$AVDM" list avd 2>&1 | head -8 | tr '\n' ' ' | cut -c1-500)"
   echo "=== accel check ==="
-  ACCEL=$(emulator -accel-check 2>&1 | tr '\n' ' '); echo "$ACCEL"; sum "- accel-check: $ACCEL"
+  ACCEL=$("$EMU" -accel-check 2>&1 | tr '\n' ' '); echo "$ACCEL"; sum "- accel-check: $ACCEL"
   echo "=== launch ==="
-  nohup emulator -avd siraj -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -camera-back none -camera-front none -memory 2048 -cores 2 > /tmp/emu.log 2>&1 &
+  nohup "$EMU" -avd siraj -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -camera-back none -camera-front none -memory 2048 -cores 2 > /tmp/emu.log 2>&1 &
   adb start-server
   local b=""
   sleep 15; echo "--- first emulator log lines ---"; head -20 /tmp/emu.log
-  for i in $(seq 1 60); do
+  for i in $(seq 1 72); do
     b=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
     if [ "$b" = "1" ]; then echo "booted after $((i*5))s"; break; fi
     sleep 5
@@ -286,4 +300,4 @@ case "${1:-}" in
   *) echo "usage: $0 build|shots|publish"; exit 2 ;;
 esac
 
-# run-tag: r6
+# run-tag: r7
