@@ -204,31 +204,23 @@ XML
     local p="$1"
     launch
     shot "$p-00-home"
-    tap 756 2150
+    tap 762 2070
+    tap 762 2070
     shot "$p-01-quran-list"
-    tap 540 737
+    tap 540 857
     sleep 3
-    shot "$p-02-first-surah"
-    swipe_up; shot "$p-03-first-scroll1"
-    swipe_up; shot "$p-04-first-scroll2"
+    shot "$p-02-fatihah"
     back
-    tap 540 517
+    tap 540 641
     adb shell input text "2" >/dev/null 2>&1
     sleep 2
-    shot "$p-05-search-2"
-    tap 540 737
+    shot "$p-03-search-2"
+    tap 540 857
     sleep 3
-    shot "$p-06-baqarah-top"
-    swipe_up; shot "$p-07-baqarah-scroll1"
-    swipe_up; shot "$p-08-baqarah-scroll2"
-    back
-    tap 540 517
-    adb shell input keyevent 67 >/dev/null 2>&1
-    adb shell input text "1" >/dev/null 2>&1
-    sleep 2
-    tap 540 737
-    sleep 3
-    shot "$p-09-fatihah"
+    shot "$p-04-baqarah-top"
+    swipe_up; shot "$p-05-baqarah-scroll1"
+    swipe_up; shot "$p-06-baqarah-scroll2"
+    swipe_up; shot "$p-07-baqarah-scroll3"
     back
     stop_app
   }
@@ -262,20 +254,21 @@ XML
 
   log "AFTER — candidate 1.4.7"
   quran_sequence after
-  tap 108 2150
+  tap 93 2070
   sleep 2
   shot after-10-more-top
   swipe_up; shot after-11-more-2
   swipe_up; shot after-12-more-3
-  tap 540 2150
+  swipe_up; shot after-13-more-4
+  tap 540 2070
   sleep 2
-  shot after-13-adhkar
-  tap 324 2150
+  shot after-14-adhkar
+  tap 316 2070
   sleep 2
-  shot after-14-habits
-  tap 972 2150
+  shot after-15-habits
+  tap 987 2070
   sleep 2
-  shot after-15-prayer-times
+  shot after-16-prayer-times
 
   log "crash scan"
   adb logcat -d -b crash | tail -30
@@ -307,4 +300,4 @@ case "${1:-}" in
   *) echo "usage: $0 build|shots|publish"; exit 2 ;;
 esac
 
-# run-tag: r8
+# run-tag: r9
