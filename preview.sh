@@ -13,8 +13,10 @@ BASE_COMMIT=5b73c60
 TAG=preview-quran-1.4.7
 REPO=aaalmktab-dev/siraj-alyawm
 CAND=/tmp/siraj-candidate-1.4.7.apk
+SUMMARY=${GITHUB_STEP_SUMMARY:-/dev/null}
 
 log() { echo; echo "########## $* ##########"; }
+sum() { echo "$*" >> "$SUMMARY"; echo "SUMMARY: $*"; }
 
 build_phase() {
   log "1/4 restore the Quran reader and its bundled Uthmani text (from $BASE_COMMIT = 1.4.3)"
@@ -25,6 +27,7 @@ build_phase() {
   done
   echo "surah files: $(ls assets/data/quran | wc -l)"
   du -sh assets/data/quran
+  sum "- Quran reader restored from 1.4.3 with $(ls assets/data/quran | wc -l) bundled surah files"
 
   log "2/4 version 1.4.7+21 and the tab label back to «القرآن»"
   python3 - <<'PY'
@@ -59,42 +62,51 @@ for step in wf['jobs']['build_android']['steps']:
 PY
 
   log "4/4 verify the built APK"
+  set +e
   ls -l "$APK"
   BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
   echo "build-tools: $BT"
   "$BT/aapt2" dump badging "$APK" | grep -E '^package:' | head -1
-  "$BT/apksigner" verify --print-certs "$APK" > /tmp/cert-candidate.txt || true
-  grep -E 'Signer #1 certificate (DN|SHA-256)' /tmp/cert-candidate.txt
+  "$BT/apksigner" verify --print-certs "$APK" > /tmp/cert-candidate.txt
+  grep -iE 'certificate (DN|SHA-256)' /tmp/cert-candidate.txt | head -4
   curl -fsSL -o /tmp/release-1.4.6.apk "https://github.com/$REPO/releases/download/v1.4.6/siraj-alyawm.apk"
   "$BT/aapt2" dump badging /tmp/release-1.4.6.apk | grep -E '^package:' | head -1
-  "$BT/apksigner" verify --print-certs /tmp/release-1.4.6.apk > /tmp/cert-release.txt || true
-  CAND_CERT=$(grep -m1 'SHA-256 digest' /tmp/cert-candidate.txt | awk '{print $NF}')
-  REL_CERT=$(grep -m1 'SHA-256 digest' /tmp/cert-release.txt | awk '{print $NF}')
-  echo "candidate certificate   : $CAND_CERT"
-  echo "released 1.4.6 cert     : $REL_CERT"
-  if [ "$CAND_CERT" = "$REL_CERT" ]; then
-    echo "SIGNING OK: identical certificate, so Android accepts it as an update over 1.4.6"
-  else
-    echo "SIGNING MISMATCH"; exit 1
-  fi
+  "$BT/apksigner" verify --print-certs /tmp/release-1.4.6.apk > /tmp/cert-release.txt
+  CAND_CERT=$(grep -im1 'SHA-256 digest' /tmp/cert-candidate.txt | awk '{print $NF}')
+  REL_CERT=$(grep -im1 'SHA-256 digest' /tmp/cert-release.txt | awk '{print $NF}')
+  echo "candidate certificate   : ${CAND_CERT:-NONE}"
+  echo "released 1.4.6 cert     : ${REL_CERT:-NONE}"
   unzip -p "$APK" lib/arm64-v8a/libapp.so > /tmp/libapp.so
   echo "--- version constants inside the compiled snapshot ---"
   strings /tmp/libapp.so | grep -xE '1\.4\.[0-9]+' | sort | uniq -c
   echo "--- bundled Quran files in the APK: $(unzip -l "$APK" | grep -c 'assets/data/quran/surah_')"
   unzip -l "$APK" | grep -E 'assets/fonts/(Amiri|Cairo)-Regular' | awk '{print $1, $4}'
+  sum "- APK: $(ls -l "$APK" | awk '{print $5}') bytes"
+  sum "- signing certificate SHA-256: ${CAND_CERT:-NONE}"
+  sum "- released 1.4.6 certificate SHA-256: ${REL_CERT:-NONE}"
+  if [ -n "$CAND_CERT" ] && [ "$CAND_CERT" = "$REL_CERT" ]; then
+    echo "SIGNING OK: identical certificate, so Android accepts it as an update over 1.4.6"
+    sum "- SIGNING OK: same certificate as 1.4.6, so it installs over it"
+  else
+    echo "SIGNING CHECK FAILED"
+    sum "- SIGNING CHECK FAILED"
+    exit 1
+  fi
   cp "$APK" "$CAND"
   curl -fsSL -o /tmp/release-1.4.2.apk "https://github.com/$REPO/releases/download/v1.4.2/siraj-alyawm.apk"
   ls -l "$CAND" /tmp/release-1.4.6.apk /tmp/release-1.4.2.apk
+  set -e
 }
 
 shots_phase() {
   set +e
   mkdir -p "$SHOTS"
+  adb devices
   adb shell wm size
   adb shell wm density
   adb shell getprop ro.build.version.sdk
   adb shell settings get secure navigation_mode
-  adb shell screencap -p /sdcard/s.png; adb pull /sdcard/s.png "$SHOTS/00-device.png"
+  adb shell screencap -p /sdcard/s.png; adb pull /sdcard/s.png "$SHOTS/00-device.png" >/dev/null 2>&1
   for s in window_animation_scale transition_animation_scale animator_duration_scale; do
     adb shell settings put global "$s" 0 >/dev/null 2>&1
   done
@@ -114,7 +126,7 @@ XML
   back() { adb shell input keyevent 4 >/dev/null 2>&1; sleep 2; }
   dump_ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$SHOTS/$1.xml" >/dev/null 2>&1; echo "  ui dump $1: $(wc -c < "$SHOTS/$1.xml" 2>/dev/null) bytes"; }
   stop_app() { adb shell am force-stop "$PKG" >/dev/null 2>&1; sleep 1; }
-  launch() { adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 9; }
+  launch() { adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 10; }
   grant_perms() {
     for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do
       adb shell pm grant "$PKG" "android.permission.$p" >/dev/null 2>&1
@@ -170,10 +182,14 @@ XML
   echo "--- adb install -r of the candidate (this is the upgrade) ---"
   if adb install -r "$CAND"; then
     echo "UPGRADE OK: candidate installed over 1.4.6"
+    sum "- UPGRADE OK: candidate installed over released 1.4.6 with adb install -r"
   else
-    echo "UPGRADE FAILED"; exit 1
+    echo "UPGRADE FAILED"
+    sum "- UPGRADE FAILED"
+    exit 1
   fi
-  version
+  version | tee /tmp/version-after.txt
+  sum "- after upgrade: $(tr '\n' ' ' < /tmp/version-after.txt)"
   echo "  prefs after upgrade: $(adb shell ls /data/data/$PKG/shared_prefs/ | tr '\n' ' ')"
 
   log "AFTER — candidate 1.4.7"
@@ -199,10 +215,11 @@ XML
   shot after-11-prayer-times
 
   log "crash scan"
-  adb logcat -d -b crash | tail -40
+  adb logcat -d -b crash | tail -30
   echo "--- flutter errors ---"
-  adb logcat -d | grep -E 'FATAL EXCEPTION|E/flutter' | tail -20
+  adb logcat -d | grep -E 'FATAL EXCEPTION|E/flutter' | tail -15
   ls -l "$SHOTS"
+  sum "- screenshots: $(ls "$SHOTS"/*.png 2>/dev/null | wc -l)"
 }
 
 publish_phase() {
