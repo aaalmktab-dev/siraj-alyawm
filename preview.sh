@@ -127,6 +127,10 @@ PY
   echo "--- version constants inside the compiled snapshot ---"
   strings /tmp/libapp.so | grep -xE '1\.4\.[0-9]+' | sort | uniq -c
   echo "--- bundled Quran files in the APK: $(unzip -l "$APK" | grep -c 'assets/data/quran/surah_')"
+  echo "--- source sha256 of surah_002.json: $(sha256sum assets/data/quran/surah_002.json | awk '{print $1}')"
+  echo "--- surah 2 verse 1 as it sits inside the built APK:"
+  unzip -p "$APK" assets/flutter_assets/assets/data/quran/surah_002.json > /tmp/apk_s2.json 2>/dev/null || unzip -p "$APK" assets/data/quran/surah_002.json > /tmp/apk_s2.json
+  python3 -c "import json;d=json.load(open('/tmp/apk_s2.json',encoding='utf-8'));print('APK 2:1 =',d[0]['text']);print('APK 2:2 =',d[1]['text'][:40])"
   unzip -l "$APK" | grep -E 'assets/fonts/(Amiri|Cairo)-Regular' | awk '{print $1, $4}'
   sum "- APK: $(ls -l "$APK" | awk '{print $5}') bytes"
   sum "- signing certificate SHA-256: ${CAND_CERT:-NONE}"
@@ -304,6 +308,9 @@ XML
   echo "  prefs after upgrade: $(adb shell ls /data/data/$PKG/shared_prefs/ | tr '\n' ' ')"
 
   log "AFTER — candidate 1.4.7"
+  adb shell pm clear "$PKG" >/dev/null 2>&1
+  grant_perms
+  write_prefs
   quran_sequence after
   launch
   tap 93 2070
@@ -353,4 +360,4 @@ case "${1:-}" in
   *) echo "usage: $0 build|shots|publish"; exit 2 ;;
 esac
 
-# run-tag: r11
+# run-tag: r12
