@@ -98,9 +98,48 @@ PY
   set -e
 }
 
+boot_emulator() {
+  export ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}
+  export ANDROID_SDK_ROOT=$ANDROID_HOME
+  export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+  echo "=== host ==="
+  nproc; free -g | head -2; df -h / | tail -1
+  ls -l /dev/kvm 2>&1
+  echo "vmx/svm flags: $(grep -cE 'vmx|svm' /proc/cpuinfo)"
+  sudo chmod 666 /dev/kvm 2>/dev/null || echo "no kvm to chmod"
+  command -v adb emulator sdkmanager avdmanager
+  echo "=== install system image ==="
+  yes | sdkmanager --install "system-images;android-30;default;x86_64" "platform-tools" "emulator" > /tmp/sdk.log 2>&1
+  echo "sdkmanager rc=$?"; tail -5 /tmp/sdk.log
+  echo no | avdmanager create avd -n siraj -k "system-images;android-30;default;x86_64" -d pixel_5 --force
+  echo "=== accel check ==="
+  emulator -accel-check 2>&1 | head -5
+  echo "=== launch ==="
+  nohup emulator -avd siraj -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -camera-back none -camera-front none -memory 2048 -cores 2 > /tmp/emu.log 2>&1 &
+  adb start-server
+  local b=""
+  for i in $(seq 1 100); do
+    b=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+    if [ "$b" = "1" ]; then echo "booted after $((i*5))s"; break; fi
+    sleep 5
+  done
+  echo "boot_completed=${b:-NONE}"
+  tail -25 /tmp/emu.log
+  adb devices
+  [ "$b" = "1" ] || return 1
+  adb shell input keyevent 82 >/dev/null 2>&1
+  sleep 3
+  return 0
+}
+
 shots_phase() {
   set +e
   mkdir -p "$SHOTS"
+  if ! boot_emulator; then
+    echo "EMULATOR DID NOT BOOT"
+    sum "- EMULATOR DID NOT BOOT (see log)"
+    exit 1
+  fi
   adb devices
   adb shell wm size
   adb shell wm density
