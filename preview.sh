@@ -130,7 +130,9 @@ PY
   echo "--- source sha256 of surah_002.json: $(sha256sum assets/data/quran/surah_002.json | awk '{print $1}')"
   echo "--- surah 2 verse 1 as it sits inside the built APK:"
   unzip -p "$APK" assets/flutter_assets/assets/data/quran/surah_002.json > /tmp/apk_s2.json 2>/dev/null || unzip -p "$APK" assets/data/quran/surah_002.json > /tmp/apk_s2.json
-  python3 -c "import json;d=json.load(open('/tmp/apk_s2.json',encoding='utf-8'));print('APK 2:1 =',d[0]['text']);print('APK 2:2 =',d[1]['text'][:40])"
+  APK21=$(python3 -c "import json;d=json.load(open('/tmp/apk_s2.json',encoding='utf-8'));print(d[0]['text'])")
+  echo "APK 2:1 = $APK21"
+  sum "- 2:1 as packaged inside the APK: $APK21"
   unzip -l "$APK" | grep -E 'assets/fonts/(Amiri|Cairo)-Regular' | awk '{print $1, $4}'
   sum "- APK: $(ls -l "$APK" | awk '{print $5}') bytes"
   sum "- signing certificate SHA-256: ${CAND_CERT:-NONE}"
@@ -311,7 +313,15 @@ XML
   adb shell pm clear "$PKG" >/dev/null 2>&1
   grant_perms
   write_prefs
+  adb shell svc wifi disable >/dev/null 2>&1; adb shell svc data disable >/dev/null 2>&1
+  adb shell settings put global airplane_mode_on 1 >/dev/null 2>&1
+  adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true >/dev/null 2>&1
+  log "network OFF for the Quran screenshots: proves whether the page comes from the bundled file or the network"
   quran_sequence after
+  adb shell settings put global airplane_mode_on 0 >/dev/null 2>&1
+  adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state false >/dev/null 2>&1
+  adb shell svc wifi enable >/dev/null 2>&1; adb shell svc data enable >/dev/null 2>&1
+  sleep 3
   launch
   tap 93 2070
   sleep 2
