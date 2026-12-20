@@ -92,6 +92,9 @@ shots_phase() {
   mkdir -p "$SHOTS"
   adb shell wm size
   adb shell wm density
+  adb shell getprop ro.build.version.sdk
+  adb shell settings get secure navigation_mode
+  adb shell screencap -p /sdcard/s.png; adb pull /sdcard/s.png "$SHOTS/00-device.png"
   for s in window_animation_scale transition_animation_scale animator_duration_scale; do
     adb shell settings put global "$s" 0 >/dev/null 2>&1
   done
@@ -134,7 +137,7 @@ XML
     launch
     shot "$p-00-home"
     dump_ui "$p-00-home"
-    tap 324 2230
+    tap 324 2150
     shot "$p-01-quran-list"
     dump_ui "$p-01-quran-list"
     tap 540 950
@@ -175,7 +178,7 @@ XML
 
   log "AFTER — candidate 1.4.7"
   quran_sequence after
-  tap 972 2230
+  tap 972 2150
   sleep 2
   shot after-06-more-top
   swipe_up
@@ -185,13 +188,13 @@ XML
   sleep 4
   shot after-08-update-check
   back
-  tap 540 2230
+  tap 540 2150
   sleep 2
   shot after-09-adhkar
-  tap 756 2230
+  tap 756 2150
   sleep 2
   shot after-10-habits
-  tap 108 2230
+  tap 108 2150
   sleep 2
   shot after-11-prayer-times
 
@@ -204,12 +207,17 @@ XML
 
 publish_phase() {
   log "publish the DRAFT preview (not published; the app's update check ignores drafts)"
-  ls -l "$SHOTS" | head -40
+  ls -l "$SHOTS" || true
+  files=()
+  if [ -f "$CAND" ]; then files+=("$CAND"); fi
+  for f in "$SHOTS"/*.png; do if [ -f "$f" ]; then files+=("$f"); fi; done
+  if [ ${#files[@]} -eq 0 ]; then echo "nothing to publish"; return 0; fi
+  echo "assets: ${files[*]}"
   gh release create "$TAG" --draft --repo "$REPO" \
     --title "معاينة خاصة: القرآن بخط أميري — 1.4.7" \
     --notes "بناء خاص للمعاينة فقط، غير منشور." \
-    "$CAND" "$SHOTS"/*.png
-  gh release view "$TAG" --repo "$REPO" --json url -q .url
+    "${files[@]}" || gh release upload "$TAG" "${files[@]}" --clobber --repo "$REPO"
+  gh release view "$TAG" --repo "$REPO" --json url -q .url || true
 }
 
 case "${1:-}" in
