@@ -24,7 +24,7 @@ jobs:
             python3 -c "import json,os;d=json.load(open('bundle_150.json',encoding='utf-8'));exec('for p,c in d.items():\n if c is None:\n  os.path.exists(p) and os.remove(p)\n else:\n  os.makedirs(os.path.dirname(p) or \".\",exist_ok=True)\n  open(p,\"w\",encoding=\"utf-8\").write(c)')"
             rm -f bundle_150.json
             git add -A
-            git commit -m "ci: apply 1.5.0 sources [skip ci]" || true
-            git push || true
+            git commit -m "ci: apply 1.5.0 sources [skip ci]" || echo "nothing staged"
+            git push origin HEAD:build-1.5.0 || echo "push failed"
           fi
           if [ -f ci/ci150.sh ]; then bash ci/ci150.sh; else echo "no script yet"; fi
