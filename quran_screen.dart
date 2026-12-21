@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme/app_theme.dart';
@@ -309,48 +308,17 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
         return;
       }
     } catch (_) {
-      // إن تعذّرت قراءة الملف المضمَّن نكمل إلى الاحتياط ثم الشبكة
+      // إن تعذّرت قراءة الملف المضمَّن نعرض خطأً واضحاً ولا نعرض نصاً بديلاً
     }
 
-    try {
-      final url = Uri.parse(
-        'https://api.alquran.cloud/v1/surah/${widget.surahNumber}/editions/quran-uthmani,ar.muyassar',
-      );
-      final response = await http.get(url).timeout(const Duration(seconds: 15));
-      if (response.statusCode == 200) {
-        final decoded = json.decode(response.body) as Map<String, dynamic>;
-        final data = decoded['data'] as List<dynamic>;
-        final uthmaniAyahs = (data[0]['ayahs'] as List<dynamic>);
-        final tafsirAyahs = (data[1]['ayahs'] as List<dynamic>);
-
-        final result = <_AyahData>[];
-        for (int i = 0; i < uthmaniAyahs.length; i++) {
-          result.add(
-            _AyahData(
-              numberInSurah: uthmaniAyahs[i]['numberInSurah'] as int,
-              text: uthmaniAyahs[i]['text'] as String,
-              tafsir: tafsirAyahs[i]['text'] as String,
-            ),
-          );
-        }
-
-        if (mounted) {
-          setState(() {
-            _ayahs = result;
-            _loading = false;
-          });
-        }
-      } else {
-        throw Exception('HTTP ${response.statusCode}');
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _error =
-              'تعذّر تحميل السورة. تأكد من اتصالك بالإنترنت في المرة الأولى لحفظها على جهازك.';
-          _loading = false;
-        });
-      }
+    // لا يوجد أي مصدر بديل: النص كله مضمَّن داخل التطبيق، وإن تعذّرت قراءته
+    // نعرض رسالة خطأ واضحة ولا نعرض أي نص آخر.
+    if (mounted) {
+      setState(() {
+        _error = 'تعذّر تحميل السورة من نسختها المضمَّنة داخل التطبيق. '
+            'أعد المحاولة، وإن تكرّر الخطأ فأعد تثبيت التطبيق.';
+        _loading = false;
+      });
     }
   }
 
