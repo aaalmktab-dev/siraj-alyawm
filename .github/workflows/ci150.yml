@@ -1,0 +1,20 @@
+name: ci150
+on:
+  push:
+    branches: [build-1.5.0]
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f ci/ci150.sh ]; then bash ci/ci150.sh; else echo "no ci script yet"; fi
