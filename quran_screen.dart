@@ -225,7 +225,9 @@ class _QuranScreenState extends State<QuranScreen> {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 11.5,
-                color: AppColors.cream.withOpacity(0.55),
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? AppColors.cream.withOpacity(0.72)
+                    : AppColors.textDark.withOpacity(0.70),
               ),
             ),
           ),
@@ -256,6 +258,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
   int _bgModeIndex = 0; // 0: كريمي, 1: ذهبي هادئ, 2: ليلي
   bool _softGoldText = false;
   double _fontSize = 24;
+  String _basmala = '';
 
   static const String _keyFontSize = 'reader_font_size';
   static const String _keyBgMode = 'reader_bg_mode';
@@ -265,7 +268,28 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
   void initState() {
     super.initState();
     _loadReaderSettings();
+    _loadBasmala();
     _loadSurah();
+  }
+
+  /// النص المضمَّن في أول ١:١ يبدأ بعلامة U+FEFF كما في المصدر. تُخفى عند
+  /// العرض والنسخ، والملف نفسه لا يُعدَّل.
+  static String _plainText(String text) =>
+      text.startsWith('\uFEFF') ? text.substring(1) : text;
+
+  /// عنوان البسملة يُقرأ من نفس ملف البيانات (الفاتحة:١) بعد إخفاء U+FEFF،
+  /// فليس للمصحف إلا مصدر واحد. للسورتين ١ و٩ لا يُعرض عنوان.
+  Future<void> _loadBasmala() async {
+    if (widget.surahNumber == 1 || widget.surahNumber == 9) return;
+    try {
+      final raw = await rootBundle.loadString('assets/data/quran/surah_001.json');
+      final list = _decodeCached(raw);
+      if (list.isNotEmpty && mounted) {
+        setState(() => _basmala = _plainText(list.first.text));
+      }
+    } catch (_) {
+      // لو تعذّرت القراءة يبقى العنوان مخفي، ولا نكتب نصاً بديلاً.
+    }
   }
 
   /// إعدادات القراءة (حجم الخط والخلفية ولون الكلمات) تُحفظ ولا تُفقد.
@@ -384,7 +408,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                         tooltip: 'مشاركة الآية',
                         onPressed: () {
                           Share.share(
-                            '﴿${ayah.text}﴾ [سورة ${widget.surahName}: ${ayah.numberInSurah}]\n\n— تطبيق سِراج اليوم',
+                            '﴿${_plainText(ayah.text)}﴾ [سورة ${widget.surahName}: ${ayah.numberInSurah}]\n\n— تطبيق سِراج اليوم',
                           );
                         },
                         icon: const Icon(Icons.share_outlined,
@@ -523,11 +547,11 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
             ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                if (widget.surahNumber != 1 && widget.surahNumber != 9)
+                if (_basmala.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 18),
                     child: Text(
-                      'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
+                      _basmala,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontFamily: 'Amiri',
@@ -545,7 +569,7 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                       padding: const EdgeInsets.symmetric(
                           vertical: 10, horizontal: 6),
                       child: Text(
-                        '${ayah.text} ﴿${ayah.numberInSurah}﴾',
+                        '${_plainText(ayah.text)} ﴿${ayah.numberInSurah}﴾',
                         textAlign: TextAlign.justify,
                         style: TextStyle(
                           fontFamily: 'Amiri',
