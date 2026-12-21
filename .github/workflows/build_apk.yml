@@ -4,6 +4,9 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
 
 jobs:
   build_android:
@@ -13,6 +16,17 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+
+      - name: Apply the pending 1.5.0 source bundle (test builds only)
+        run: |
+          for f in bundle_150*.json; do [ -e "$f" ] && mv -f "$f" bundle_150.json || true; done
+          if [ -f bundle_150.json ]; then
+            python3 tools/apply_bundle.py
+            echo "bundle applied"
+            ls lib/features/stories
+          else
+            echo "no bundle"
+          fi
 
       - name: Organize Flutter structure if files are in root
         run: |
@@ -293,3 +307,25 @@ jobs:
             build/app/outputs/flutter-apk/app-release.apk
             build/app/outputs/bundle/release/app-release.aab
           retention-days: 30
+
+      - name: Audit the 1.5.0 test build
+        if: github.ref_name == 'build-1.5.0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+          AAPT=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt 2>/dev/null | sort -V | tail -1)
+          SIZE=$(stat -c%s "$APK")
+          {
+            echo "build sha: ${GITHUB_SHA}"
+            echo "size bytes: $SIZE"
+            echo "size MB: $(python3 -c "print(round($SIZE/1048576,1))")"
+            echo "sha256: $(sha256sum "$APK" | awk '{print $1}')"
+            "$AAPT" dump badging "$APK" | head -1
+            "$APKSIGNER" verify --print-certs "$APK" | grep -i 'SHA-256 digest' | head -1
+            echo "previous 1.4.7 size bytes: 58944853"
+          } > /tmp/audit.txt 2>&1
+          python3 tools/audit_apk.py "$APK" >> /tmp/audit.txt
+          cat /tmp/audit.txt
+          gh issue create --title "build 1.5.0 ${GITHUB_SHA:0:8}" --body-file /tmp/audit.txt || echo "issue failed"
