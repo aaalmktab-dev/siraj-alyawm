@@ -1,0 +1,21 @@
+name: diag150
+on:
+  push:
+    branches: [build-1.5.0]
+  workflow_dispatch:
+permissions:
+  actions: read
+  issues: write
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - name: dump the last failed build log
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RID=$(gh run list --workflow=build_apk.yml --branch=build-1.5.0 --limit=1 --json databaseId --jq '.[0].databaseId')
+          echo "run $RID"
+          gh run view "$RID" --log-failed > /tmp/d.txt 2>&1 || true
+          tail -60 /tmp/d.txt
+          gh issue create --title "diag build $RID" --body-file /tmp/d.txt || true
