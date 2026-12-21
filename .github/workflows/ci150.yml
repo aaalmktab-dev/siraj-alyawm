@@ -4,14 +4,44 @@ on:
     branches: [build-1.5.0]
   workflow_dispatch:
 permissions:
-  contents: read
-  actions: write
+  contents: write
+  actions: read
 jobs:
   ci:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: dispatch the build
+      - name: build and publish the preview apk
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh workflow run build_apk.yml --ref build-1.5.0
+        run: |
+          SHA=$(git rev-parse HEAD)
+          gh workflow run build_apk.yml --ref build-1.5.0
+          RID=""
+          for i in $(seq 1 30); do
+            RID=$(gh run list --workflow=build_apk.yml --branch=build-1.5.0 --limit=10 --json databaseId,headSha --jq ".[] | select(.headSha==\"$SHA\") | .databaseId" | head -1)
+            [ -n "$RID" ] && break
+            sleep 10
+          done
+          echo "run=$RID"
+          [ -n "$RID" ] || exit 1
+          for i in $(seq 1 70); do
+            ST=$(gh run view "$RID" --json status,conclusion --jq '.status+"/"+(.conclusion//"")')
+            case "$ST" in
+              completed/success) break ;;
+              completed/*) echo "build failed"; exit 1 ;;
+            esac
+            sleep 15
+          done
+          rm -rf out
+          gh run download "$RID" -n siraj-alyawm-apk -D out
+          APK=$(find out -name app-release.apk | head -1)
+          cp "$APK" siraj-alyawm.apk
+          sha256sum siraj-alyawm.apk
+          ls -l siraj-alyawm.apk
+          if gh release view v1.5.0-preview >/dev/null 2>&1; then
+            gh release upload v1.5.0-preview siraj-alyawm.apk --clobber
+          else
+            gh release create v1.5.0-preview --prerelease --target "$SHA" --title "سِراج اليوم 1.5.0 — نسخة تجريبية" --notes "نسخة تجريبية للاختبار على الهاتف. الإصدار الرسمي المنشور لسه 1.4.6." "siraj-alyawm.apk#siraj-alyawm.apk"
+          fi
+          gh release view v1.5.0-preview --json isPrerelease,tagName,assets
