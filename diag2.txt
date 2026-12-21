@@ -1,0 +1,17 @@
+== A: gh api with target ==
+{"message":"Validation Failed","errors":[{"resource":"Release","code":"custom","field":"tag_name","message":"tag_name is not a valid tag"},{"resource":"Release","code":"custom","message":"Published releases must have a valid tag"},{"resource":"Release","code":"invalid","field":"target_commitish"}],"documentation_url":"https://docs.github.com/rest/releases/releases#create-a-release","status":"422"}gh: Validation Failed (HTTP 422)
+rc=1
+== B: list releases ==
+preview-quran-1.4.7
+v1.4.6
+v1.4.5
+v1.4.4
+v1.4.2
+v1.4.1
+v1.4.0
+v1.3.0
+v1.2.0
+rc=0
+== C: token scopes ==
+{"perm":{"admin":false,"maintain":false,"pull":false,"push":false,"triage":false}}
+rc=0
