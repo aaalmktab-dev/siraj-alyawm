@@ -16,8 +16,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          RID=$(gh run list --workflow=build_apk.yml --branch=build-1.5.0 --limit=1 --json databaseId --jq '.[0].databaseId')
+          RID=$(gh run list --workflow=build_apk.yml --branch=build-1.5.0 --limit=10 --json databaseId,conclusion --jq '[.[] | select(.conclusion=="failure")][0].databaseId')
           echo "run $RID"
           gh run view "$RID" --log-failed > /tmp/d.txt 2>&1 || true
-          tail -60 /tmp/d.txt
-          gh issue create --title "diag build $RID" --body-file /tmp/d.txt || echo "issue failed"
+          grep -iE "error|fail|exception|what went wrong" /tmp/d.txt | tail -40 > /tmp/e.txt || true
+          cat /tmp/e.txt
+          { echo "run $RID"; echo; cat /tmp/e.txt; } > /tmp/body.txt
+          gh issue create --title "diag build $RID" --body-file /tmp/body.txt || echo "issue failed"
