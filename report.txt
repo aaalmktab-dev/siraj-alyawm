@@ -1,0 +1,35 @@
+candidate branch: candidate-147c
+candidate commit: 618993c904a83bd9f022e142527115cd57c0f064
+apk path in artifact: out/flutter-apk/app-release.apk
+size bytes: 58977621
+sha256: 11af044b0da68abb605f1653d3e71e70fed1189f3786c7606ac77dea6b93f4d3
+--- badging ---
+package: name='com.annutqu.siraj_alyawm' versionCode='21' versionName='1.4.7' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+--- signing cert ---
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLibraryUtil in an unnamed module (file:/usr/local/lib/android/sdk/build-tools/37.0.0/lib/apksigner.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+V2 Signer: certificate SHA-256 digest: 8276ee5dbd2dc772f74c4421b34788c4238f37921f13da7cab64b6733e84092f
+--- 1.4.6 released apk ---
+1.4.6 size bytes: 58167707
+1.4.6 sha256: 4afae1bf1d52eb1a67e3adf4a40625167621430666543730f8e863d328cea3e5
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLibraryUtil in an unnamed module (file:/usr/local/lib/android/sdk/build-tools/37.0.0/lib/apksigner.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+V2 Signer: certificate SHA-256 digest: 8276ee5dbd2dc772f74c4421b34788c4238f37921f13da7cab64b6733e84092f
+--- inside the apk ---
+surah files in apk: 114
+images in apk: ['bg_cream_reading.jpg', 'bg_emerald_geometric.jpg']
+fonts in apk: ['Amiri-Bold.ttf', 'Amiri-Regular.ttf', 'ArefRuqaa-Bold.ttf', 'ArefRuqaa-Regular.ttf', 'Cairo-Bold.ttf', 'Cairo-Regular.ttf']
+utf16 '1.4.7' count: 0
+utf16 '1.4.6' count: 0
+utf16 '0.0.0' count: 0
+utf16 'القرآن' count: 5
+utf16 'قصص' count: 4
+APK 2:1 = الٓمٓ
+APK 2:2 = ذَٰلِكَ ٱلْكِتَٰبُ لَا رَيْبَ ۛ فِيهِ ۛ 
+APK 1:1 = ﻿بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
