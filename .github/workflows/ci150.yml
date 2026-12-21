@@ -4,27 +4,14 @@ on:
     branches: [build-1.5.0]
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
   actions: write
 jobs:
   ci:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: run
+      - name: dispatch the build
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          git config user.name siraj-bot
-          git config user.email actions@github.com
-          for f in bundle_150*.json; do [ -e "$f" ] && mv -f "$f" bundle_150.json || true; done
-          if [ -f bundle_150.json ]; then
-            python3 -c "import json,os;d=json.load(open('bundle_150.json',encoding='utf-8'));exec('for p,c in d.items():\n if c is None:\n  os.path.exists(p) and os.remove(p)\n else:\n  os.makedirs(os.path.dirname(p) or \".\",exist_ok=True)\n  open(p,\"w\",encoding=\"utf-8\").write(c)')"
-            rm -f bundle_150.json
-            git add -A
-            git commit -m "ci: apply 1.5.0 sources [skip ci]" || echo "nothing staged"
-            git push origin HEAD:build-1.5.0 || echo "push failed"
-          fi
-          if [ -f ci/ci150.sh ]; then bash ci/ci150.sh; else echo "no script yet"; fi
+        run: gh workflow run build_apk.yml --ref build-1.5.0
