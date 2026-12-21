@@ -26,7 +26,8 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await UpdateService.loadVersion();
       _checkPrivacyConsent();
     });
   }
@@ -91,10 +92,25 @@ class _MainShellState extends State<MainShell> {
     }
   }
 
+  bool _updateRetryScheduled = false;
+
   Future<void> _checkUpdatesSilently() async {
     final result = await UpdateService.instance.checkForUpdate();
     if (result.hasUpdate && result.info != null && mounted) {
       UpdateService.instance.showUpdateDialog(context, result.info!);
+      return;
+    }
+    // فحص واحد عند بدء التشغيل قد يفشل لسبب عابر: شبكة، أو حد الطلبات على
+    // واجهة جيت هاب. نعيد المحاولة مرة واحدة بعد 30 ثانية قبل أن نستسلم.
+    if (result.status == UpdateStatus.failed && !_updateRetryScheduled) {
+      _updateRetryScheduled = true;
+      Future<void>.delayed(const Duration(seconds: 30), () async {
+        if (!mounted) return;
+        final retry = await UpdateService.instance.checkForUpdate();
+        if (retry.hasUpdate && retry.info != null && mounted) {
+          UpdateService.instance.showUpdateDialog(context, retry.info!);
+        }
+      });
     }
   }
 
@@ -129,7 +145,7 @@ class _MainShellState extends State<MainShell> {
             icon: Icon(Icons.menu_book_outlined),
             selectedIcon:
                 Icon(Icons.menu_book_rounded, color: AppColors.emerald),
-            label: 'قصص',
+            label: 'القرآن',
           ),
           NavigationDestination(
             icon: Icon(Icons.auto_awesome_outlined),
@@ -391,7 +407,7 @@ class MoreHubScreen extends StatelessWidget {
                       leading: const Icon(Icons.system_update_rounded,
                           color: AppColors.emerald),
                       title: const Text('التحقق من وجود تحديث'),
-                      subtitle: const Text(
+                      subtitle: Text(
                           'الإصدار الحالي: ${UpdateService.currentVersion}'),
                       trailing: const Icon(Icons.arrow_forward_ios_rounded,
                           size: 16),
