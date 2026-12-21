@@ -5,11 +5,13 @@ on:
   workflow_dispatch:
 permissions:
   actions: read
+  contents: read
   issues: write
 jobs:
   d:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: dump the last failed build log
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -18,4 +20,4 @@ jobs:
           echo "run $RID"
           gh run view "$RID" --log-failed > /tmp/d.txt 2>&1 || true
           tail -60 /tmp/d.txt
-          gh issue create --title "diag build $RID" --body-file /tmp/d.txt || true
+          gh issue create --title "diag build $RID" --body-file /tmp/d.txt || echo "issue failed"
