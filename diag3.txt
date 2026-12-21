@@ -1,0 +1,18 @@
+== tags v1.4.7 ==
+[]rc=0
+== apk ==
+rc=0
+-rw-r--r-- 1 runner runner 58944853 Dec 21 15:24 siraj-alyawm.apk
+36bf3f561e9bab80280fc284984097ec721dfa9049ea2507bcb7fd7c992c69fd  siraj-alyawm.apk
+== create on the branch head ==
+https://github.com/aaalmktab-dev/siraj-alyawm/releases/tag/v1.4.7
+rc=0
+== view ==
+{"assets":[{"apiUrl":"https://api.github.com/repos/aaalmktab-dev/siraj-alyawm/releases/assets/916497974","contentType":"application/vnd.android.package-archive","createdAt":"2026-12-21T15:24:43Z","digest":"sha256:36bf3f561e9bab80280fc284984097ec721dfa9049ea2507bcb7fd7c992c69fd","downloadCount":0,"id":"RA_kwDOWNHbyM42oKY2","label":"siraj-alyawm.apk","name":"siraj-alyawm.apk","size":58944853,"state":"uploaded","updatedAt":"2026-12-21T15:24:46Z","url":"https://github.com/aaalmktab-dev/siraj-alyawm/releases/download/v1.4.7/siraj-alyawm.apk"}],"isDraft":false,"isPrerelease":true,"tagName":"v1.4.7"}
+rc=0
+== download back ==
+rc=0
+-rw-r--r-- 1 runner runner 58944853 Dec 21 15:24 /tmp/dl.apk
+36bf3f561e9bab80280fc284984097ec721dfa9049ea2507bcb7fd7c992c69fd  /tmp/dl.apk
+== latest ==
+{"latest":"v1.4.6","pre":false}
