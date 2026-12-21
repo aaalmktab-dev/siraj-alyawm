@@ -1,0 +1,20 @@
+== before ==
+{"message":"Not Found","documentation_url":"https://docs.github.com/rest/releases/releases#get-a-release-by-tag-name","status":"404"}gh: Not Found (HTTP 404)
+== delete ==
+HTTP 422: Reference does not exist (https://api.github.com/repos/aaalmktab-dev/siraj-alyawm/git/refs/tags%2Fpreview-quran-1.4.7)
+rc=1
+== releases now ==
+v1.4.7
+v1.4.6
+v1.4.5
+v1.4.4
+v1.4.2
+v1.4.1
+v1.4.0
+v1.3.0
+v1.2.0
+== tag left? ==
+[]== v1.4.7 untouched ==
+{"assets":["siraj-alyawm.apk"],"pre":true,"tag":"v1.4.7"}
+== latest ==
+v1.4.6
