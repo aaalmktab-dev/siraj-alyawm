@@ -407,8 +407,7 @@ class MoreHubScreen extends StatelessWidget {
                       leading: const Icon(Icons.system_update_rounded,
                           color: AppColors.emerald),
                       title: const Text('التحقق من وجود تحديث'),
-                      subtitle: Text(
-                          'الإصدار الحالي: ${UpdateService.currentVersion}'),
+                      subtitle: const _CurrentVersionText(),
                       trailing: const Icon(Icons.arrow_forward_ios_rounded,
                           size: 16),
                       onTap: () async {
@@ -576,5 +575,32 @@ class MoreHubScreen extends StatelessWidget {
         },
       ),
     );
+  }
+}
+
+/// رقم الإصدار كما يقرأه التطبيق من نفسه. يبدأ التحميل عند أول بناء،
+/// ويُعاد البناء بعد أن يكتمل، فلا يظهر «0.0.0» في قائمة المزيد.
+class _CurrentVersionText extends StatefulWidget {
+  const _CurrentVersionText();
+
+  @override
+  State<_CurrentVersionText> createState() => _CurrentVersionTextState();
+}
+
+class _CurrentVersionTextState extends State<_CurrentVersionText> {
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    await UpdateService.loadVersion();
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Text('الإصدار الحالي: ${UpdateService.currentVersion}');
   }
 }

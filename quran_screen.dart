@@ -113,7 +113,7 @@ class _QuranScreenState extends State<QuranScreen> {
     final filtered = _surahs.where((s) {
       if (_searchQuery.trim().isEmpty) return true;
       return s.name.contains(_searchQuery.trim()) ||
-          '${s.number}' == _searchQuery.trim();
+          '${s.number}'.startsWith(_searchQuery.trim());
     }).toList();
 
     return Scaffold(
@@ -219,6 +219,17 @@ class _QuranScreenState extends State<QuranScreen> {
               },
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Text(
+              'النص القرآني: مشروع تنزيل — tanzil.net',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 11.5,
+                color: AppColors.cream.withOpacity(0.55),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -299,16 +310,6 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
       }
     } catch (_) {
       // إن تعذّرت قراءة الملف المضمَّن نكمل إلى الاحتياط ثم الشبكة
-    }
-
-    // احتياطي داخلي لسورتين قصيرتين
-    final fallback = _offlineFallback[widget.surahNumber];
-    if (fallback != null && mounted) {
-      setState(() {
-        _ayahs = fallback;
-        _loading = false;
-      });
-      return;
     }
 
     try {
@@ -855,67 +856,6 @@ const List<_SurahMeta> _surahs = [
   _SurahMeta(114, 'الناس', 6, 'مكية'),
 ];
 
-const Map<int, List<_AyahData>> _offlineFallback = {
-  1: [
-    _AyahData(
-      numberInSurah: 1,
-      text: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
-      tafsir: 'أبدأ قراءة القرآن باسم الله مستعيناً به سبحانه، ذي الرحمة الواسعة.',
-    ),
-    _AyahData(
-      numberInSurah: 2,
-      text: 'الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ',
-      tafsir: 'الثناء الكامل والشكر لله وحده خالق جميع المخلوقات ومالكها ومدبرها.',
-    ),
-    _AyahData(
-      numberInSurah: 3,
-      text: 'الرَّحْمَٰنِ الرَّحِيمِ',
-      tafsir: 'ذي الرحمة العامة لجميع خلقه، والرحمة الخاصة بالمؤمنين.',
-    ),
-    _AyahData(
-      numberInSurah: 4,
-      text: 'مَالِكِ يَوْمِ الدِّينِ',
-      tafsir: 'المتفرد بالحكم والجزاء في يوم القيامة.',
-    ),
-    _AyahData(
-      numberInSurah: 5,
-      text: 'إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ',
-      tafsir: 'نخصك وحدك بالعبادة ونطلب منك وحدك العون في كل أمورنا.',
-    ),
-    _AyahData(
-      numberInSurah: 6,
-      text: 'اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ',
-      tafsir: 'دلنا وأرشدنا وثبتنا على الطريق الواضح الموصل إلى رضاك.',
-    ),
-    _AyahData(
-      numberInSurah: 7,
-      text: 'صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ',
-      tafsir: 'طريق الأنبياء والصالحين الذين أنعمت عليهم بالهداية، غير طريق من غضبت عليهم أو ضلوا عن الحق.',
-    ),
-  ],
-  112: [
-    _AyahData(
-      numberInSurah: 1,
-      text: 'قُلْ هُوَ اللَّهُ أَحَدٌ',
-      tafsir: 'قل يا محمد: هو الله الواحد الأحد المتفرد بالكمال.',
-    ),
-    _AyahData(
-      numberInSurah: 2,
-      text: 'اللَّهُ الصَّمَدُ',
-      tafsir: 'السيد المقصود في جميع الحوائج، الغني عن كل ما سواه.',
-    ),
-    _AyahData(
-      numberInSurah: 3,
-      text: 'لَمْ يَلِدْ وَلَمْ يُولَدْ',
-      tafsir: 'ليس له ولد ولا والد، وتنزه سبحانه عن ذلك.',
-    ),
-    _AyahData(
-      numberInSurah: 4,
-      text: 'وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ',
-      tafsir: 'وليس له مثيل ولا شبيه ولا نظير في أسمائه وصفاته وأفعاله.',
-    ),
-  ],
-};
 
 class _QuranStat extends StatelessWidget {
   final String label;
