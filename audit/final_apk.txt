@@ -1,7 +1,7 @@
-build run: 50823259078
-source commit: a678b8511878fdec9c5f6bb5f67926c015e1a08f
-size bytes: 58977621
-sha256: 228f5424b4e4e3726f65437cc63b60f7be5698ba83f32d74bd6ef1710c281285
+build run: 50825183803
+source commit: df8caeeddd6c32a5be3a4d000802cfcf1c3ae326
+size bytes: 58977617
+sha256: aef93a13bca3bd984898a405c8738b02b254b9e90df9361789edf6c7f06b694d
 package: name='com.annutqu.siraj_alyawm' versionCode='21' versionName='1.4.7' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
 WARNING: A restricted method in java.lang.System has been called
 WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLibraryUtil in an unnamed module (file:/usr/local/lib/android/sdk/build-tools/37.0.0/lib/apksigner.jar)
@@ -15,3 +15,4 @@ utf16 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
 utf16 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ' count: 0
 utf16 'مشروع تنزيل' count: 2
 utf16 'الإصدار الحالي' count: 1
+utf16 'تعذّرت قراءة النسخة المضمَّنة' count: 1
