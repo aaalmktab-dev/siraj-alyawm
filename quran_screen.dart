@@ -558,9 +558,10 @@ class _SurahReaderScreenState extends State<SurahReaderScreen> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 18),
                     child: Text(
-                      'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+                      'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
                       textAlign: TextAlign.center,
                       style: TextStyle(
+                        fontFamily: 'Amiri',
                         color: AppColors.gold,
                         fontSize: _fontSize,
                         fontWeight: FontWeight.bold,
