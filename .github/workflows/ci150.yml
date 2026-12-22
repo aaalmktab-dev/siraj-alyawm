@@ -5,43 +5,45 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-  actions: write
 jobs:
-  ci:
+  publish:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: build and publish the preview apk
+      - name: publish 1.5.0 and drop the preview
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          SHA=$(git rev-parse HEAD)
-          gh workflow run build_apk.yml --ref build-1.5.0
-          RID=""
-          for i in $(seq 1 30); do
-            RID=$(gh run list --workflow=build_apk.yml --branch=build-1.5.0 --limit=10 --json databaseId,headSha --jq ".[] | select(.headSha==\"$SHA\") | .databaseId" | head -1)
-            [ -n "$RID" ] && break
-            sleep 10
-          done
-          echo "run=$RID"
-          [ -n "$RID" ] || exit 1
-          for i in $(seq 1 70); do
-            ST=$(gh run view "$RID" --json status,conclusion --jq '.status+"/"+(.conclusion//"")')
-            case "$ST" in
-              completed/success) break ;;
-              completed/*) echo "build failed"; exit 1 ;;
-            esac
-            sleep 15
-          done
-          rm -rf out
-          gh run download "$RID" -n siraj-alyawm-apk -D out
-          APK=$(find out -name app-release.apk | head -1)
-          cp "$APK" siraj-alyawm.apk
-          sha256sum siraj-alyawm.apk
-          ls -l siraj-alyawm.apk
-          if gh release view v1.5.0-preview >/dev/null 2>&1; then
-            gh release upload v1.5.0-preview siraj-alyawm.apk --clobber
-          else
-            gh release create v1.5.0-preview --prerelease --target "$SHA" --title "سِراج اليوم 1.5.0 — نسخة تجريبية" --notes "نسخة تجريبية للاختبار على الهاتف. الإصدار الرسمي المنشور لسه 1.4.6." "siraj-alyawm.apk#siraj-alyawm.apk"
+          set -e
+          rm -rf out && mkdir -p out
+          gh release download v1.5.0-preview -p siraj-alyawm.apk -D out
+          GOT=$(sha256sum out/siraj-alyawm.apk | awk '{print $1}')
+          echo "downloaded sha256: $GOT"
+          if [ "$GOT" != "f9f3cec64ed77222165536cd2f012c548785b75766a915f0233ef3c452e14593" ]; then
+            echo "sha mismatch, aborting"; exit 1
           fi
-          gh release view v1.5.0-preview --json isPrerelease,tagName,assets
+          printf '%s\n' \
+            "الجديد في هذا التحديث:" \
+            "" \
+            "- قسم «القصص» في «المزيد»: أربع قصص للأنبياء عليهم السلام (يوسف، إبراهيم، نوح، أيوب) — نص كامل وصوت." \
+            "- شاشة القصة: زرار استماع وشريط تقدم والوقت، والنص بالرسم العثماني بخط أميري، والصوت يكمل لو قفلت الشاشة أو خرجت من التطبيق ويرجع من نفس المكان." \
+            "- مشاركة الحديث والذكر: كنص أو كصورة بكارت بهوية التطبيق." \
+            "- اختيار المدينة أول تشغيل، مع زر «موقعي الحالي»." \
+            "- إصلاح تبديل أذكار الصباح والمساء وأذكار ما بعد الصلاة ليعمل في كل الأحوال." \
+            "- «مصادر المحتوى» في «المزيد»: النص القرآني من مشروع تنزيل — tanzil.net، والتفسير الميسر." \
+            "- تحديث دليل الاستخدام وسياسة الخصوصية." \
+            "" \
+            "التطبيق مجاني، بدون إعلانات، وبدون حساب." > notes.md
+          if gh release view v1.5.0 >/dev/null 2>&1; then
+            echo "v1.5.0 already exists"
+          else
+            gh release create v1.5.0 --target "$(git rev-parse HEAD)" --title "سِراج اليوم 1.5.0" --notes-file notes.md "out/siraj-alyawm.apk#siraj-alyawm.apk"
+          fi
+          gh release delete v1.5.0-preview --yes --cleanup-tag || true
+          gh release view v1.5.0 --json tagName,isPrerelease,isDraft,assets
+          echo "--- latest ---"
+          curl -s https://api.github.com/repos/aaalmktab-dev/siraj-alyawm/releases/latest | python3 -c "import json,sys;d=json.load(sys.stdin);print('latest:',d['tag_name'],'prerelease:',d['prerelease'])"
+          echo "--- permanent link download ---"
+          curl -sSL -o dl.apk https://github.com/aaalmktab-dev/siraj-alyawm/releases/latest/download/siraj-alyawm.apk
+          ls -l dl.apk
+          sha256sum dl.apk
