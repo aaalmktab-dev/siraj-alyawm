@@ -28,6 +28,18 @@ jobs:
             echo "no bundle"
           fi
 
+      - name: Set the app version for this build
+        run: |
+          python3 - << 'PYVER'
+          import re
+          from pathlib import Path
+          path = Path("pubspec.yaml")
+          text = path.read_text(encoding="utf-8")
+          text = re.sub(r"^version:.*$", "version: 1.5.1+23", text, count=1, flags=re.M)
+          path.write_text(text, encoding="utf-8")
+          print([line for line in text.splitlines() if line.startswith("version:")])
+          PYVER
+
       - name: Organize Flutter structure if files are in root
         run: |
           mkdir -p lib/core/theme lib/core/services lib/core/data lib/features/splash lib/features/home lib/features/prayer_times lib/features/adhkar lib/features/quran lib/features/qibla lib/features/habits lib/features/library assets/icon assets/images assets/data assets/audio assets/fonts
@@ -106,6 +118,47 @@ jobs:
           if "USE_EXACT_ALARM" not in text:
               text = text.replace("<application", perms + "    <application", 1)
 
+          # --- background audio: just_audio_background / audio_service wiring ---
+          audio_perms = (
+              '    <uses-permission android:name="android.permission.WAKE_LOCK" />\n'
+              '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n'
+              '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />\n'
+          )
+          if "FOREGROUND_SERVICE_MEDIA_PLAYBACK" not in text:
+              text = text.replace("<application", audio_perms + "    <application", 1)
+
+          if "xmlns:tools" not in text:
+              text = text.replace(
+                  'xmlns:android="http://schemas.android.com/apk/res/android"',
+                  'xmlns:android="http://schemas.android.com/apk/res/android"\n    xmlns:tools="http://schemas.android.com/tools"',
+                  1,
+              )
+
+          if 'android:name=".MainActivity"' in text:
+              text = text.replace(
+                  'android:name=".MainActivity"',
+                  'android:name="com.ryanheise.audioservice.AudioServiceActivity"',
+                  1,
+              )
+
+          audio_components = (
+              '        <service android:name="com.ryanheise.audioservice.AudioService"\n'
+              '            android:foregroundServiceType="mediaPlayback"\n'
+              '            android:exported="true" tools:ignore="Instantiatable">\n'
+              '            <intent-filter>\n'
+              '                <action android:name="android.media.browse.MediaBrowserService" />\n'
+              '            </intent-filter>\n'
+              '        </service>\n'
+              '        <receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver"\n'
+              '            android:exported="true" tools:ignore="Instantiatable">\n'
+              '            <intent-filter>\n'
+              '                <action android:name="android.intent.action.MEDIA_BUTTON" />\n'
+              '            </intent-filter>\n'
+              '        </receiver>\n'
+          )
+          if "com.ryanheise.audioservice.MediaButtonReceiver" not in text:
+              text = text.replace("</application>", audio_components + "    </application>", 1)
+
           receivers = (
               '        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />\n'
               '        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">\n'
@@ -126,6 +179,18 @@ jobs:
                   '        <intent>\n            <action android:name="android.intent.action.VIEW" />\n            <data android:scheme="https" />\n        </intent>\n        <intent>\n            <action android:name="android.intent.action.SENDTO" />\n            <data android:scheme="mailto" />\n        </intent>\n    </queries>',
                   1,
               )
+
+          required_manifest = [
+              "android.permission.WAKE_LOCK",
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+              'android:name="com.ryanheise.audioservice.AudioServiceActivity"',
+              '<service android:name="com.ryanheise.audioservice.AudioService"',
+              "com.ryanheise.audioservice.MediaButtonReceiver",
+          ]
+          missing = [item for item in required_manifest if item not in text]
+          if missing:
+              raise SystemExit("manifest patch incomplete, missing: " + ", ".join(missing))
 
           manifest_path.write_text(text, encoding="utf-8")
 
