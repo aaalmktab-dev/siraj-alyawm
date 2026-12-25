@@ -1,0 +1,19 @@
+build run: 50829184337
+source commit: fa6e637858c9d5fd86ee836c4a85caa2c5c24da9
+size bytes: 58944853
+sha256: 36bf3f561e9bab80280fc284984097ec721dfa9049ea2507bcb7fd7c992c69fd
+package: name='com.annutqu.siraj_alyawm' versionCode='21' versionName='1.4.7' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLibraryUtil in an unnamed module (file:/usr/local/lib/android/sdk/build-tools/37.0.0/lib/apksigner.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+V2 Signer: certificate SHA-256 digest: 8276ee5dbd2dc772f74c4421b34788c4238f37921f13da7cab64b6733e84092f
+quran files before: 114 | after: 114 | differing lines: 0
+quran files identical to the first build: YES
+surah files in apk: 114
+utf16 '\ufeff' count: 20
+utf16 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ' count: 0
+utf16 'مشروع تنزيل' count: 2
+utf16 'api.alquran.cloud' count: 0
+utf16 'الإنترنت يُستخدم فقط للتحقق' count: 1

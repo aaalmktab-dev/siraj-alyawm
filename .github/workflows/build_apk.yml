@@ -4,6 +4,13 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
+env:
+  # رقم الإصدار اللي بيتبني. مكان واحد بس: لو عايز ترفع الإصدار غيّره هنا.
+  APP_VERSION: "1.5.1+23"
+
+permissions:
+  contents: read
+  issues: write
 
 jobs:
   build_android:
@@ -13,6 +20,34 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+
+      - name: Apply the pending 1.5.0 source bundle (test builds only)
+        run: |
+          for f in bundle_150*.json; do [ -e "$f" ] && mv -f "$f" bundle_150.json || true; done
+          if [ -f bundle_150.json ]; then
+            python3 tools/apply_bundle.py
+            echo "bundle applied"
+            ls lib/features/stories
+          else
+            echo "no bundle"
+          fi
+
+      - name: Set the app version for this build
+        env:
+          VERSION: ${{ env.APP_VERSION }}
+        run: |
+          set -e
+          python3 - "$VERSION" << 'PYVER'
+          import re
+          import sys
+          from pathlib import Path
+          version = sys.argv[1]
+          path = Path("pubspec.yaml")
+          text = path.read_text(encoding="utf-8")
+          text = re.sub(r"^version:.*$", "version: " + version, text, count=1, flags=re.M)
+          path.write_text(text, encoding="utf-8")
+          print([line for line in text.splitlines() if line.startswith("version:")])
+          PYVER
 
       - name: Organize Flutter structure if files are in root
         run: |
@@ -92,6 +127,47 @@ jobs:
           if "USE_EXACT_ALARM" not in text:
               text = text.replace("<application", perms + "    <application", 1)
 
+          # --- background audio: just_audio_background / audio_service wiring ---
+          audio_perms = (
+              '    <uses-permission android:name="android.permission.WAKE_LOCK" />\n'
+              '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n'
+              '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />\n'
+          )
+          if "FOREGROUND_SERVICE_MEDIA_PLAYBACK" not in text:
+              text = text.replace("<application", audio_perms + "    <application", 1)
+
+          if "xmlns:tools" not in text:
+              text = text.replace(
+                  'xmlns:android="http://schemas.android.com/apk/res/android"',
+                  'xmlns:android="http://schemas.android.com/apk/res/android"\n    xmlns:tools="http://schemas.android.com/tools"',
+                  1,
+              )
+
+          if 'android:name=".MainActivity"' in text:
+              text = text.replace(
+                  'android:name=".MainActivity"',
+                  'android:name="com.ryanheise.audioservice.AudioServiceActivity"',
+                  1,
+              )
+
+          audio_components = (
+              '        <service android:name="com.ryanheise.audioservice.AudioService"\n'
+              '            android:foregroundServiceType="mediaPlayback"\n'
+              '            android:exported="true" tools:ignore="Instantiatable">\n'
+              '            <intent-filter>\n'
+              '                <action android:name="android.media.browse.MediaBrowserService" />\n'
+              '            </intent-filter>\n'
+              '        </service>\n'
+              '        <receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver"\n'
+              '            android:exported="true" tools:ignore="Instantiatable">\n'
+              '            <intent-filter>\n'
+              '                <action android:name="android.intent.action.MEDIA_BUTTON" />\n'
+              '            </intent-filter>\n'
+              '        </receiver>\n'
+          )
+          if "com.ryanheise.audioservice.MediaButtonReceiver" not in text:
+              text = text.replace("</application>", audio_components + "    </application>", 1)
+
           receivers = (
               '        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />\n'
               '        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">\n'
@@ -112,6 +188,18 @@ jobs:
                   '        <intent>\n            <action android:name="android.intent.action.VIEW" />\n            <data android:scheme="https" />\n        </intent>\n        <intent>\n            <action android:name="android.intent.action.SENDTO" />\n            <data android:scheme="mailto" />\n        </intent>\n    </queries>',
                   1,
               )
+
+          required_manifest = [
+              "android.permission.WAKE_LOCK",
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+              'android:name="com.ryanheise.audioservice.AudioServiceActivity"',
+              '<service android:name="com.ryanheise.audioservice.AudioService"',
+              "com.ryanheise.audioservice.MediaButtonReceiver",
+          ]
+          missing = [item for item in required_manifest if item not in text]
+          if missing:
+              raise SystemExit("manifest patch incomplete, missing: " + ", ".join(missing))
 
           manifest_path.write_text(text, encoding="utf-8")
 
@@ -293,3 +381,68 @@ jobs:
             build/app/outputs/flutter-apk/app-release.apk
             build/app/outputs/bundle/release/app-release.aab
           retention-days: 30
+
+      - name: Verify the built APK from inside the file
+        env:
+          VERSION: ${{ env.APP_VERSION }}
+        run: |
+          set -e
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          AAPT=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt 2>/dev/null | sort -V | tail -1)
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+          if [ -z "$AAPT" ]; then echo "ERROR: aapt not found"; exit 1; fi
+          EXPECT_NAME="${VERSION%%+*}"
+          EXPECT_CODE="${VERSION##*+}"
+          echo "expected version: $EXPECT_NAME build $EXPECT_CODE"
+
+          echo "========== APK VERIFICATION (read from the built file) =========="
+          echo "--- identity ---"
+          "$AAPT" dump badging "$APK" | head -1
+          echo "--- permissions ---"
+          "$AAPT" dump badging "$APK" | grep "uses-permission:" | sort
+          "$AAPT" dump xmltree "$APK" AndroidManifest.xml > /tmp/manifest.xml.txt
+          echo "--- activity / service / receiver ---"
+          grep -E "E: (activity|service|receiver)|android:name|foregroundServiceType|MediaBrowserService|MEDIA_BUTTON" /tmp/manifest.xml.txt | grep -iE "audioservice|MediaBrowserService|MEDIA_BUTTON|foregroundServiceType|E: activity|E: service|E: receiver" | head -40
+          echo "--- audio and image assets ---"
+          unzip -l "$APK" | grep -E "assets/(audio|images)/story_" | sort -k4
+          echo "--- signature ---"
+          "$APKSIGNER" verify --print-certs "$APK" | head -6
+          echo "--- size and sha256 ---"
+          stat -c "size bytes: %s" "$APK"
+          sha256sum "$APK"
+
+          echo "--- hard checks ---"
+          BADGING=$("$AAPT" dump badging "$APK")
+          for need in android.permission.WAKE_LOCK android.permission.FOREGROUND_SERVICE android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK; do
+            echo "$BADGING" | grep -q "name='$need'" || { echo "MISSING permission: $need"; exit 1; }
+          done
+          for need in com.ryanheise.audioservice.AudioServiceActivity com.ryanheise.audioservice.AudioService com.ryanheise.audioservice.MediaButtonReceiver android.media.browse.MediaBrowserService android.intent.action.MEDIA_BUTTON; do
+            grep -q "$need" /tmp/manifest.xml.txt || { echo "MISSING in manifest: $need"; exit 1; }
+          done
+          echo "$BADGING" | head -1 | grep -q "versionName='$EXPECT_NAME'" || { echo "WRONG versionName, expected $EXPECT_NAME"; exit 1; }
+          echo "$BADGING" | head -1 | grep -q "versionCode='$EXPECT_CODE'" || { echo "WRONG versionCode, expected $EXPECT_CODE"; exit 1; }
+          AUDIO_COUNT=$(unzip -l "$APK" | grep -c "assets/audio/story_.*\.mp3")
+          [ "$AUDIO_COUNT" = "4" ] || { echo "WRONG audio asset count: $AUDIO_COUNT"; exit 1; }
+          echo "ALL HARD CHECKS PASSED"
+
+      - name: Audit the 1.5.0 test build
+        if: github.ref_name == 'build-1.5.0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+          AAPT=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt 2>/dev/null | sort -V | tail -1)
+          SIZE=$(stat -c%s "$APK")
+          {
+            echo "build sha: ${GITHUB_SHA}"
+            echo "size bytes: $SIZE"
+            echo "size MB: $(python3 -c "print(round($SIZE/1048576,1))")"
+            echo "sha256: $(sha256sum "$APK" | awk '{print $1}')"
+            "$AAPT" dump badging "$APK" | head -1
+            "$APKSIGNER" verify --print-certs "$APK" | grep -i 'SHA-256 digest' | head -1
+            echo "previous 1.4.7 size bytes: 58944853"
+          } > /tmp/audit.txt 2>&1
+          python3 tools/audit_apk.py "$APK" >> /tmp/audit.txt
+          cat /tmp/audit.txt
+          gh issue create --title "build 1.5.0 ${GITHUB_SHA:0:8}" --body-file /tmp/audit.txt || echo "issue failed"

@@ -110,6 +110,7 @@ class AppTheme {
       useMaterial3: true,
       brightness: Brightness.light,
       fontFamily: fontFamily,
+      fontFamilyFallback: const <String>['Amiri'],
       scaffoldBackgroundColor: bg,
       cardColor: surface,
       colorScheme: ColorScheme.fromSeed(
@@ -148,6 +149,7 @@ class AppTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       fontFamily: fontFamily,
+      fontFamilyFallback: const <String>['Amiri'],
       scaffoldBackgroundColor: AppColors.darkBackground,
       cardColor: AppColors.darkSurface,
       colorScheme: ColorScheme.fromSeed(

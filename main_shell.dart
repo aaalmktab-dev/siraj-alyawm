@@ -26,7 +26,8 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await UpdateService.loadVersion();
       _checkPrivacyConsent();
     });
   }
@@ -91,10 +92,25 @@ class _MainShellState extends State<MainShell> {
     }
   }
 
+  bool _updateRetryScheduled = false;
+
   Future<void> _checkUpdatesSilently() async {
     final result = await UpdateService.instance.checkForUpdate();
     if (result.hasUpdate && result.info != null && mounted) {
       UpdateService.instance.showUpdateDialog(context, result.info!);
+      return;
+    }
+    // فحص واحد عند بدء التشغيل قد يفشل لسبب عابر: شبكة، أو حد الطلبات على
+    // واجهة جيت هاب. نعيد المحاولة مرة واحدة بعد 30 ثانية قبل أن نستسلم.
+    if (result.status == UpdateStatus.failed && !_updateRetryScheduled) {
+      _updateRetryScheduled = true;
+      Future<void>.delayed(const Duration(seconds: 30), () async {
+        if (!mounted) return;
+        final retry = await UpdateService.instance.checkForUpdate();
+        if (retry.hasUpdate && retry.info != null && mounted) {
+          UpdateService.instance.showUpdateDialog(context, retry.info!);
+        }
+      });
     }
   }
 
@@ -129,7 +145,7 @@ class _MainShellState extends State<MainShell> {
             icon: Icon(Icons.menu_book_outlined),
             selectedIcon:
                 Icon(Icons.menu_book_rounded, color: AppColors.emerald),
-            label: 'قصص',
+            label: 'القرآن',
           ),
           NavigationDestination(
             icon: Icon(Icons.auto_awesome_outlined),
@@ -391,8 +407,7 @@ class MoreHubScreen extends StatelessWidget {
                       leading: const Icon(Icons.system_update_rounded,
                           color: AppColors.emerald),
                       title: const Text('التحقق من وجود تحديث'),
-                      subtitle: const Text(
-                          'الإصدار الحالي: ${UpdateService.currentVersion}'),
+                      subtitle: const _CurrentVersionText(),
                       trailing: const Icon(Icons.arrow_forward_ios_rounded,
                           size: 16),
                       onTap: () async {
@@ -560,5 +575,32 @@ class MoreHubScreen extends StatelessWidget {
         },
       ),
     );
+  }
+}
+
+/// رقم الإصدار كما يقرأه التطبيق من نفسه. يبدأ التحميل عند أول بناء،
+/// ويُعاد البناء بعد أن يكتمل، فلا يظهر «0.0.0» في قائمة المزيد.
+class _CurrentVersionText extends StatefulWidget {
+  const _CurrentVersionText();
+
+  @override
+  State<_CurrentVersionText> createState() => _CurrentVersionTextState();
+}
+
+class _CurrentVersionTextState extends State<_CurrentVersionText> {
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    await UpdateService.loadVersion();
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Text('الإصدار الحالي: ${UpdateService.currentVersion}');
   }
 }

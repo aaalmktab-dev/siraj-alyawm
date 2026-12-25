@@ -1,0 +1,24 @@
+### 1.4.7 permissions ###
+package: com.annutqu.siraj_alyawm
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.ACCESS_FINE_LOCATION'
+uses-permission: name='android.permission.ACCESS_COARSE_LOCATION'
+uses-permission: name='android.permission.POST_NOTIFICATIONS'
+uses-permission: name='android.permission.SCHEDULE_EXACT_ALARM'
+uses-permission: name='android.permission.USE_EXACT_ALARM'
+uses-permission: name='android.permission.RECEIVE_BOOT_COMPLETED'
+uses-permission: name='android.permission.VIBRATE'
+permission: com.annutqu.siraj_alyawm.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+uses-permission: name='com.annutqu.siraj_alyawm.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+### 1.4.6 permissions ###
+package: com.annutqu.siraj_alyawm
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.ACCESS_FINE_LOCATION'
+uses-permission: name='android.permission.ACCESS_COARSE_LOCATION'
+uses-permission: name='android.permission.POST_NOTIFICATIONS'
+uses-permission: name='android.permission.SCHEDULE_EXACT_ALARM'
+uses-permission: name='android.permission.USE_EXACT_ALARM'
+uses-permission: name='android.permission.RECEIVE_BOOT_COMPLETED'
+uses-permission: name='android.permission.VIBRATE'
+permission: com.annutqu.siraj_alyawm.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+uses-permission: name='com.annutqu.siraj_alyawm.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'

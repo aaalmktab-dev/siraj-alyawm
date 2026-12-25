@@ -1,0 +1,44 @@
+name: publish 1.5.1
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Publish v1.5.1 from the tested preview build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          rm -rf out && mkdir -p out
+          gh release download v1.5.1-preview -p siraj-alyawm.apk -D out
+          SHA=$(sha256sum out/siraj-alyawm.apk | awk '{print $1}')
+          echo "downloaded sha256: $SHA"
+          echo "size bytes: $(stat -c%s out/siraj-alyawm.apk)"
+          if [ "$SHA" != "8f19108474184f9beaa2d7030e804a0a30d2ca76806c145a686baeac785d92e6" ]; then
+            echo "sha mismatch, aborting"; exit 1
+          fi
+          printf '%s\n' \
+            "الجديد في هذا التحديث:" \
+            "" \
+            "- إصلاح صوت القصص: كان بيطلع «تعذّر تشغيل الصوت على هذا الجهاز» في كل القصص، ودلوقتي الصوت بيشتغل." \
+            "- الصوت بيكمل لو قفلت الشاشة أو خرجت من التطبيق، ويرجع يكمل من نفس المكان، وتتحكم فيه من إشعار الهاتف." \
+            "" \
+            "التطبيق مجاني، بدون إعلانات، وبدون حساب." > notes.md
+          if gh release view v1.5.1 >/dev/null 2>&1; then
+            echo "v1.5.1 already exists"
+          else
+            gh release create v1.5.1 --target "$GITHUB_SHA" --title "سِراج اليوم 1.5.1" --notes-file notes.md "out/siraj-alyawm.apk#siraj-alyawm.apk"
+          fi
+          gh release view v1.5.1 --json tagName,isPrerelease,isDraft,assets
+          echo "--- latest ---"
+          curl -s https://api.github.com/repos/aaalmktab-dev/siraj-alyawm/releases/latest | python3 -c "import json,sys;d=json.load(sys.stdin);print('latest:',d['tag_name'],'prerelease:',d['prerelease'])"
+          echo "--- permanent link ---"
+          curl -sSL -o dl.apk https://github.com/aaalmktab-dev/siraj-alyawm/releases/latest/download/siraj-alyawm.apk
+          ls -l dl.apk
+          sha256sum dl.apk

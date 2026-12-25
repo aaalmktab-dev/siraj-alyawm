@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class UpdateInfo {
@@ -61,9 +62,20 @@ class UpdateService {
   UpdateService._();
   static final UpdateService instance = UpdateService._();
 
-  /// رقم إصدار التطبيق الحالي. يجب تحديثه مع `version` في pubspec.yaml
-  /// عند كل إصدار جديد، وإلا ظلّ التطبيق يرى نفسه إصداراً قديماً.
-  static const String currentVersion = '1.4.6';
+  /// رقم إصدار التطبيق الحالي. يُقرأ من التطبيق نفسه عند بدء التشغيل عبر
+  /// PackageInfo، فلم يبقَ رقم مكتوب يدوياً يمكن أن يُنسى تحديثه.
+  static String currentVersion = '0.0.0';
+
+  /// يُستدعى مرة واحدة عند بدء التشغيل قبل أي فحص تحديث.
+  static Future<void> loadVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (info.version.isNotEmpty) currentVersion = info.version;
+    } catch (_) {
+      // لو تعذّرت القراءة يبقى الرقم 0.0.0، فيعرض التطبيق تحديثاً بدل أن
+      // يقول للمستخدم إنه محدّث وهو ليس كذلك.
+    }
+  }
 
   static const String _webRepo =
       'https://github.com/aaalmktab-dev/siraj-alyawm';
