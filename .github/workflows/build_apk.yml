@@ -5,7 +5,7 @@ on:
     branches: [ main ]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   issues: write
 
 jobs:
@@ -372,6 +372,55 @@ jobs:
             build/app/outputs/flutter-apk/app-release.apk
             build/app/outputs/bundle/release/app-release.aab
           retention-days: 30
+
+      - name: Verify the built APK from inside the file and publish the preview build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          AAPT=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt 2>/dev/null | sort -V | tail -1)
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+          if [ -z "$AAPT" ]; then echo "ERROR: aapt not found"; exit 1; fi
+
+          echo "========== APK VERIFICATION (read from the built file) =========="
+          echo "--- identity ---"
+          "$AAPT" dump badging "$APK" | head -1
+          echo "--- permissions ---"
+          "$AAPT" dump badging "$APK" | grep "uses-permission:" | sort
+          "$AAPT" dump xmltree "$APK" AndroidManifest.xml > /tmp/manifest.xml.txt
+          echo "--- activity / service / receiver ---"
+          grep -E "E: (activity|service|receiver)|android:name|foregroundServiceType|MediaBrowserService|MEDIA_BUTTON" /tmp/manifest.xml.txt | grep -iE "audioservice|MediaBrowserService|MEDIA_BUTTON|foregroundServiceType|E: activity|E: service|E: receiver" | head -40
+          echo "--- audio and image assets ---"
+          unzip -l "$APK" | grep -E "assets/(audio|images)/story_" | sort -k4
+          echo "--- signature ---"
+          "$APKSIGNER" verify --print-certs "$APK" | head -6
+          echo "--- size and sha256 ---"
+          stat -c "size bytes: %s" "$APK"
+          sha256sum "$APK"
+
+          echo "--- hard checks ---"
+          BADGING=$("$AAPT" dump badging "$APK")
+          for need in android.permission.WAKE_LOCK android.permission.FOREGROUND_SERVICE android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK; do
+            echo "$BADGING" | grep -q "name='$need'" || { echo "MISSING permission: $need"; exit 1; }
+          done
+          for need in com.ryanheise.audioservice.AudioServiceActivity com.ryanheise.audioservice.AudioService com.ryanheise.audioservice.MediaButtonReceiver android.media.browse.MediaBrowserService android.intent.action.MEDIA_BUTTON; do
+            grep -q "$need" /tmp/manifest.xml.txt || { echo "MISSING in manifest: $need"; exit 1; }
+          done
+          echo "$BADGING" | head -1 | grep -q "versionName='1.5.1'" || { echo "WRONG versionName"; exit 1; }
+          echo "$BADGING" | head -1 | grep -q "versionCode='23'" || { echo "WRONG versionCode"; exit 1; }
+          AUDIO_COUNT=$(unzip -l "$APK" | grep -c "assets/audio/story_.*\.mp3")
+          [ "$AUDIO_COUNT" = "4" ] || { echo "WRONG audio asset count: $AUDIO_COUNT"; exit 1; }
+          echo "ALL HARD CHECKS PASSED"
+
+          echo "--- publishing the preview build ---"
+          cp "$APK" siraj-alyawm.apk
+          if gh release view v1.5.1-preview >/dev/null 2>&1; then
+            gh release upload v1.5.1-preview siraj-alyawm.apk --clobber
+          else
+            gh release create v1.5.1-preview --prerelease --target "$GITHUB_SHA" --title "سِراج اليوم 1.5.1 - نسخة تجريبية" --notes "نسخة تجريبية لاختبار صوت القصص على الهاتف. مش إصدار رسمي، والتطبيق مش هيقراها كتحديث." "siraj-alyawm.apk#siraj-alyawm.apk"
+          fi
+          gh release view v1.5.1-preview --json isPrerelease,tagName,assets
 
       - name: Audit the 1.5.0 test build
         if: github.ref_name == 'build-1.5.0'
